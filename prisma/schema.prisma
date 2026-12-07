@@ -59,6 +59,10 @@ model Organization {
   evidenceReviews        EvidenceReview[]
   habilitationDecisions  HabilitationDecision[]
   invitations            Invitation[]
+  /// La empresa autoriza usar la ayuda de IA sobre SUS documentos (desactivado por defecto).
+  aiAssistEnabled        Boolean                  @default(false) @map("ai_assist_enabled")
+  subscriptions          Subscription[]           @relation("Subscriber")
+  paidSubscriptions      Subscription[]           @relation("Payer")
 
   @@map("organizations")
 }
@@ -635,8 +639,9 @@ model EvidenceVersion {
   retiredById  String?               @map("retired_by_id") @db.Uuid
   retireReason String?               @map("retire_reason")
 
-  document EvidenceDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
-  reviews  EvidenceReview[]
+  document      EvidenceDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  reviews       EvidenceReview[]
+  aiSuggestions AiSuggestion[]
 
   @@unique([documentId, version])
   @@index([expiresAt])
@@ -805,4 +810,111 @@ model PasswordReset {
   user User @relation("ResetFor", fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("password_resets")
+}
+
+// ============================================================
+// Entrega 8: suscripciones (MODO DEMO) y ayuda de IA.
+// El estado comercial y de pago NUNCA se usa para calcular cumplimiento, homologación ni habilitación.
+// ============================================================
+
+enum SubscriptionStatus {
+  PAGO_PENDIENTE
+  ACTIVA
+  PAGO_FALLIDO
+  CANCELADA
+}
+
+enum PaymentStatus {
+  PENDIENTE
+  PAGADO
+  RECHAZADO
+  REEMBOLSADO
+}
+
+/// Quién recibe el servicio (subscriber) y quién paga (payer) pueden ser empresas distintas.
+model Subscription {
+  id                 String             @id @default(uuid()) @db.Uuid
+  subscriberOrgId    String             @map("subscriber_org_id") @db.Uuid
+  payerOrgId         String             @map("payer_org_id") @db.Uuid
+  planCode           String             @map("plan_code")
+  status             SubscriptionStatus @default(PAGO_PENDIENTE)
+  provider           String
+  currentPeriodStart DateTime?          @map("current_period_start")
+  currentPeriodEnd   DateTime?          @map("current_period_end")
+  cancelAtPeriodEnd  Boolean            @default(false) @map("cancel_at_period_end")
+  createdById        String             @map("created_by_id") @db.Uuid
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  subscriber   Organization         @relation("Subscriber", fields: [subscriberOrgId], references: [id], onDelete: Restrict)
+  payer        Organization         @relation("Payer", fields: [payerOrgId], references: [id], onDelete: Restrict)
+  transactions PaymentTransaction[]
+
+  @@index([subscriberOrgId])
+  @@index([payerOrgId])
+  @@map("subscriptions")
+}
+
+model PaymentTransaction {
+  id             String        @id @default(uuid()) @db.Uuid
+  subscriptionId String        @map("subscription_id") @db.Uuid
+  amountClp      Int           @map("amount_clp")
+  status         PaymentStatus @default(PENDIENTE)
+  provider       String
+  /// Identificador en el proveedor (único): evita registrar dos veces el mismo cobro.
+  providerRef    String        @unique @map("provider_ref")
+  idempotencyKey String        @unique @map("idempotency_key")
+  periodStart    DateTime      @map("period_start")
+  periodEnd      DateTime      @map("period_end")
+  confirmedAt    DateTime?     @map("confirmed_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId, createdAt])
+  @@map("payment_transactions")
+}
+
+/// Notificaciones recibidas del proveedor de pagos. eventId único = idempotencia.
+model PaymentEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  provider       String
+  eventId        String   @map("event_id")
+  type           String
+  payload        Json
+  signatureValid Boolean  @map("signature_valid")
+  result         String?
+  receivedAt     DateTime @default(now()) @map("received_at")
+
+  @@unique([provider, eventId])
+  @@map("payment_events")
+}
+
+enum AiSuggestionStatus {
+  SUGERIDA
+  CONFIRMADA
+  DESCARTADA
+}
+
+/// Sugerencia de la IA sobre un documento. Nunca aprueba ni rechaza: una persona confirma o descarta.
+model AiSuggestion {
+  id            String             @id @default(uuid()) @db.Uuid
+  versionId     String             @map("version_id") @db.Uuid
+  provider      String
+  model         String
+  modelVersion  String             @map("model_version")
+  promptVersion String             @map("prompt_version")
+  /// [{ field, label, value, confidence, source }]
+  fields        Json
+  missingFields String[]           @map("missing_fields")
+  status        AiSuggestionStatus @default(SUGERIDA)
+  requestedById String             @map("requested_by_id") @db.Uuid
+  reviewedById  String?            @map("reviewed_by_id") @db.Uuid
+  reviewedAt    DateTime?          @map("reviewed_at")
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  version EvidenceVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@index([versionId, createdAt])
+  @@map("ai_suggestions")
 }

@@ -4,6 +4,7 @@ import { audit } from "./audit";
 import { AccessDenied, type AccessContext, getContract } from "./access";
 import { evaluateChecklist } from "./catalog/service";
 import type { Facts } from "./catalog/engine";
+import { getExtractor } from "./ai/extractor";
 import { normalizeRut } from "@/lib/rut";
 import type { Applicability, Prisma, WorkerLink } from "@/generated/prisma/client";
 
@@ -353,6 +354,7 @@ export async function getChecklist(ctx: AccessContext, checklistId: string) {
     },
     include: {
       assignment: { select: { contract: { select: { mandanteId: true } } } },
+      organization: { select: { aiAssistEnabled: true } },
       templateVersion: { select: { version: true, template: { select: { name: true, statusVocabulary: true } } } },
       items: {
         orderBy: { position: "asc" },
@@ -376,6 +378,11 @@ export async function getChecklist(ctx: AccessContext, checklistId: string) {
                 orderBy: { version: "desc" },
                 select: {
                   id: true, version: true, status: true, fileName: true, sizeBytes: true, issuedAt: true, expiresAt: true, createdAt: true,
+                  aiSuggestions: {
+                    orderBy: { createdAt: "desc" },
+                    take: 1,
+                    select: { id: true, status: true, fields: true, missingFields: true, provider: true, model: true, createdAt: true },
+                  },
                   reviews: {
                     orderBy: { createdAt: "desc" },
                     select: { id: true, outcome: true, comment: true, createdAt: true, mandanteId: true, mandante: { select: { legalName: true } } },
@@ -405,6 +412,8 @@ export async function getChecklist(ctx: AccessContext, checklistId: string) {
   return {
     ...c,
     canUpload: !!mine && (WRITE_ROLES as readonly string[]).includes(mine.role),
+    // Ayuda de IA: configurada en la instalación, autorizada por la empresa y solo para quien carga.
+    aiEnabled: !!mine && (WRITE_ROLES as readonly string[]).includes(mine.role) && c.organization.aiAssistEnabled && getExtractor() !== null,
     reviewAs: reviewAs.map((id) => ({ id, legalName: ctx.memberships.find((m) => m.organizationId === id)!.legalName })),
     items: c.items.map((i) => ({
       ...i,
@@ -415,6 +424,7 @@ export async function getChecklist(ctx: AccessContext, checklistId: string) {
         versions: i.evidence.versions.map((v) => ({
           ...v,
           reviews: mine ? v.reviews : v.reviews.filter((r) => myMandantes.includes(r.mandanteId)),
+          aiSuggestions: mine ? v.aiSuggestions : [],
         })),
       },
     })),

@@ -4,6 +4,9 @@ import { getCompanyProfile } from "@/server/workers";
 import { ProfileForm } from "./profile-form";
 import { ActionForm } from "@/components/action-form";
 import { shareBookAction } from "../evidence-actions";
+import { aiToggleAction } from "../ai-actions";
+import { aiAvailable } from "@/server/ai/assist";
+import { db } from "@/server/db";
 import { listCounterparties, listMyOrganizations, listSites } from "@/server/access";
 import { listHomologations } from "@/server/review";
 import { HabilitationBadge } from "@/components/status";
@@ -17,6 +20,10 @@ export default async function MiEmpresaPage() {
     listSites(ctx),
     listHomologations(ctx),
   ]);
+  const aiOn = aiAvailable();
+  const aiFlags = Object.fromEntries(
+    (await db.organization.findMany({ where: { id: { in: orgs.map((o) => o.id) } }, select: { id: true, aiAssistEnabled: true } })).map((o) => [o.id, o.aiAssistEnabled]),
+  );
   const homologation = new Map(homologations.map((h) => [h.id, h.state]));
   const profiles = Object.fromEntries(await Promise.all(orgs.map(async (o) => [o.id, await getCompanyProfile(ctx, o.id)] as const)));
 
@@ -41,6 +48,19 @@ export default async function MiEmpresaPage() {
                 Documentos legales de la empresa
               </Link>
             </div>
+            {role === "ORG_ADMIN" && aiOn && org.kind === "CONTRATISTA" && (
+              <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-4 text-sm">
+                <h3 className="font-medium">Ayuda de IA para documentos</h3>
+                <p className="mt-1 text-slate-600">
+                  {aiFlags[org.id] ? "Activada." : "Desactivada."} Si la activas, quienes cargan documentos pueden pedir que la IA sugiera fechas de emisión y
+                  vencimiento. La IA nunca aprueba ni rechaza: una persona confirma. Cada uso queda registrado.
+                </p>
+                <ActionForm action={aiToggleAction} submitLabel={aiFlags[org.id] ? "Desactivar" : "Activar"} className="mt-2">
+                  <input type="hidden" name="organizationId" value={org.id} />
+                  <input type="hidden" name="enabled" value={aiFlags[org.id] ? "0" : "1"} />
+                </ActionForm>
+              </div>
+            )}
             {role === "ORG_ADMIN" ? (
               <div className="rounded-xl border border-slate-200 p-4">
                 <h3 className="font-medium">Datos de la empresa</h3>

@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * 2) Control rápido: sin cookie de sesión, a /login. La validación real de la sesión y de los
  *    permisos se hace siempre en el servidor (src/server/auth/current.ts).
  */
-const PUBLIC = ["/login", "/invitacion", "/restablecer", "/api/cron"];
+const PUBLIC = ["/login", "/invitacion", "/restablecer", "/api/cron", "/api/pagos/webhook"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

@@ -65,6 +65,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               Administración
             </Link>
           )}
+          {ctx.memberships.some((m) => m.role === "ORG_ADMIN") && (
+            <Link href="/suscripcion" className="hover:underline">
+              Suscripción y pagos
+            </Link>
+          )}
           {user.isPlatformAdmin && (
             <Link href="/plataforma" className="hover:underline">
               Plataforma

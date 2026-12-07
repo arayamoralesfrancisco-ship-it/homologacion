@@ -4,6 +4,7 @@ import { requireAccess } from "@/server/auth/current";
 import { ensureCompanyBook, getChecklist } from "@/server/workers";
 import { db } from "@/server/db";
 import { ChecklistView } from "@/components/checklist-view";
+import { aiDecideAction, aiSuggestAction } from "../../ai-actions";
 import { decideAction } from "../../checklist-actions";
 import { retireEvidenceAction, uploadEvidenceAction } from "../../evidence-actions";
 import { reviewAction } from "../../review-actions";
@@ -46,6 +47,7 @@ export default async function DocumentosPage({ searchParams }: PageProps<"/mi-em
             retireAction={retireEvidenceAction}
             reviewAs={checklist.reviewAs}
             reviewAction={reviewAction}
+            ai={checklist.aiEnabled ? { suggest: aiSuggestAction, decide: aiDecideAction } : undefined}
           />
     </div>
   );

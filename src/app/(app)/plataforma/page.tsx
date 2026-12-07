@@ -7,6 +7,10 @@ import { ActionForm } from "@/components/action-form";
 import { Field, Select, TextInput } from "@/components/fields";
 import { kindLabel, relationshipStatusLabel } from "@/components/labels";
 import { createOrgAction, createRelationshipAction, relationshipStatusAction } from "../administracion/actions";
+import { refundAction } from "../suscripcion/actions";
+import { db } from "@/server/db";
+import { DemoBanner } from "@/components/demo-banner";
+import { formatDate } from "@/components/labels";
 
 export default async function PlataformaPage() {
   const { ctx } = await requireAccess();
@@ -17,6 +21,12 @@ export default async function PlataformaPage() {
     if (e instanceof AccessDenied) notFound();
     throw e;
   }
+  const payments = await db.paymentTransaction.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    include: { subscription: { include: { payer: { select: { legalName: true } }, subscriber: { select: { legalName: true } } } } },
+  });
+  const events = await db.paymentEvent.findMany({ orderBy: { receivedAt: "desc" }, take: 20 });
   const mandantes = data.orgs.filter((o) => o.kind === "MANDANTE");
   const contratistas = data.orgs.filter((o) => o.kind === "CONTRATISTA");
 
@@ -112,6 +122,35 @@ export default async function PlataformaPage() {
             </Select>
           </Field>
         </ActionForm>
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="font-semibold">Cobros y conciliación</h2>
+        <DemoBanner />
+        <ul className="divide-y divide-slate-100 text-sm">
+          {payments.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span>
+                {formatDate(t.createdAt)} · ${t.amountClp.toLocaleString("es-CL")} · {t.status} · paga {t.subscription.payer.legalName} → {t.subscription.subscriber.legalName}
+              </span>
+              {t.status === "PAGADO" && (
+                <ActionForm action={refundAction} submitLabel="Reembolsar (demo)" className="flex items-center gap-2">
+                  <input type="hidden" name="txId" value={t.id} />
+                </ActionForm>
+              )}
+            </li>
+          ))}
+        </ul>
+        <details className="text-sm">
+          <summary className="cursor-pointer text-slate-600">Últimas notificaciones del proveedor ({events.length})</summary>
+          <ul className="mt-2 space-y-1 text-slate-600">
+            {events.map((e) => (
+              <li key={e.id}>
+                {formatDate(e.receivedAt)} · {e.type} · firma {e.signatureValid ? "válida" : "INVÁLIDA"} · {e.result}
+              </li>
+            ))}
+          </ul>
+        </details>
       </section>
     </div>
   );

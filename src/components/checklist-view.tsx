@@ -30,6 +30,7 @@ type Item = {
       expiresAt: Date | null;
       createdAt: Date;
       reviews: Review[];
+      aiSuggestions?: Suggestion[];
     }[];
   } | null;
 };
@@ -41,6 +42,16 @@ type Review = {
   createdAt: Date;
   mandanteId: string;
   mandante: { legalName: string };
+};
+
+type Suggestion = {
+  id: string;
+  status: "SUGERIDA" | "CONFIRMADA" | "DESCARTADA";
+  fields: unknown;
+  missingFields: string[];
+  provider: string;
+  model: string;
+  createdAt: Date;
 };
 
 type Reviewer = { id: string; legalName: string };
@@ -62,6 +73,7 @@ export function ChecklistView({
   retireAction,
   reviewAs = [],
   reviewAction,
+  ai,
 }: {
   items: Item[];
   canDecide: boolean;
@@ -71,6 +83,7 @@ export function ChecklistView({
   retireAction?: Action;
   reviewAs?: Reviewer[];
   reviewAction?: Action;
+  ai?: { suggest: Action; decide: Action };
 }) {
   return (
     <div className="space-y-6">
@@ -120,6 +133,7 @@ export function ChecklistView({
                       retireAction={retireAction}
                       reviewAs={reviewAs}
                       reviewAction={reviewAction}
+                      ai={ai}
                     />
                   )}
                   {canDecide && (
@@ -158,7 +172,9 @@ function EvidenceBlock({
   retireAction,
   reviewAs,
   reviewAction,
+  ai,
 }: {
+  ai?: { suggest: Action; decide: Action };
   item: Item;
   canUpload: boolean;
   uploadAction?: Action;
@@ -213,6 +229,7 @@ function EvidenceBlock({
           ))}
         </ul>
       )}
+      {current && ai && canUpload && <AiBlock versionId={current.id} suggestion={current.aiSuggestions?.[0]} ai={ai} />}
       {current && !expired && reviewAction && reviewAs.length > 0 && (
         <details className="mt-2" open={reviewAs.some((m) => !latest.has(m.id))}>
           <summary className="cursor-pointer font-medium text-slate-700 underline">Revisar este documento</summary>
@@ -297,6 +314,53 @@ function EvidenceBlock({
             </Field>
           </ActionForm>
         </details>
+      )}
+    </div>
+  );
+}
+
+type Field = { field: string; label: string; value: string; confidence: string; source: string };
+
+function AiBlock({ versionId, suggestion, ai }: { versionId: string; suggestion?: Suggestion; ai: { suggest: Action; decide: Action } }) {
+  const fields = (suggestion?.fields ?? []) as Field[];
+  return (
+    <div className="mt-2 rounded-lg border border-violet-200 bg-violet-50/50 p-3">
+      {!suggestion || suggestion.status !== "SUGERIDA" ? (
+        <ActionForm action={ai.suggest} submitLabel="Sugerir datos con IA" pendingLabel="Analizando…" className="space-y-2">
+          <input type="hidden" name="versionId" value={versionId} />
+          <p className="text-xs text-violet-900">
+            La IA lee el documento y sugiere fechas. No aprueba ni rechaza: tú confirmas.
+            {suggestion && <> Última sugerencia: {suggestion.status === "CONFIRMADA" ? "confirmada" : "descartada"}.</>}
+          </p>
+        </ActionForm>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-violet-900">
+            Sugerencia de IA ({suggestion.provider} · {suggestion.model}) — revisa antes de confirmar
+          </p>
+          {fields.length > 0 ? (
+            <ul className="space-y-1">
+              {fields.map((f) => (
+                <li key={f.field}>
+                  <strong>{f.label}:</strong> {f.value} <span className="text-xs text-slate-500">· confianza {f.confidence} · {f.source}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No se detectaron datos.</p>
+          )}
+          {suggestion.missingFields.length > 0 && <p className="text-xs text-slate-500">No detectado: {suggestion.missingFields.join(", ")}.</p>}
+          <div className="flex flex-wrap gap-2">
+            <ActionForm action={ai.decide} submitLabel="Confirmar y completar fechas vacías" className="inline">
+              <input type="hidden" name="suggestionId" value={suggestion.id} />
+              <input type="hidden" name="decision" value="accept" />
+            </ActionForm>
+            <ActionForm action={ai.decide} submitLabel="Descartar" className="inline">
+              <input type="hidden" name="suggestionId" value={suggestion.id} />
+              <input type="hidden" name="decision" value="discard" />
+            </ActionForm>
+          </div>
+        </div>
       )}
     </div>
   );
