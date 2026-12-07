@@ -42,6 +42,7 @@ model Organization {
   kind                OrganizationKind
   legalName           String                   @map("legal_name")
   invitationsSent     RelationshipInvitation[] @relation("InvitationMandante")
+  intake              CompanyIntake?
   reviewResponses     ReviewResponse[]         @relation("ReviewResponseOrg")
   invitationsReceived RelationshipInvitation[] @relation("InvitationContratista")
   rut                 String                   @unique
@@ -969,4 +970,19 @@ model RelationshipInvitation {
   @@index([contratistaId, status])
   @@index([mandanteId, status])
   @@map("relationship_invitations")
+}
+
+/// Levantamiento de información de prevención de riesgos que completa cada empresa.
+/// Las respuestas se guardan como JSON validado en el servidor (src/server/intake.ts).
+model CompanyIntake {
+  organizationId String    @id @map("organization_id") @db.Uuid
+  answers        Json
+  submittedAt    DateTime? @map("submitted_at")
+  updatedById    String    @map("updated_by_id") @db.Uuid
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@map("company_intakes")
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAccess } from "@/server/auth/current";
 import { getOverview } from "@/server/overview";
+import { getIntake } from "@/server/intake";
 import { kindLabel, roleLabel } from "@/components/labels";
 
 export default async function InicioPage() {
@@ -17,7 +18,10 @@ export default async function InicioPage() {
       </div>
     );
   }
-  const o = await getOverview(ctx);
+  const [o, intake] = await Promise.all([
+    getOverview(ctx),
+    getIntake(ctx, ctx.memberships[0].organizationId),
+  ]);
   const tasks: {
     n: number;
     label: string;
@@ -77,6 +81,7 @@ export default async function InicioPage() {
     tone: "amber",
   });
   const todo = tasks.filter((t) => t.n > 0);
+  const intakePending = intake.canEdit && !intake.submittedAt;
   const toneCls = {
     red: "border-red-200 bg-red-50 text-red-900",
     amber: "border-amber-200 bg-amber-50 text-amber-900",
@@ -96,6 +101,21 @@ export default async function InicioPage() {
             .join(" · ")}
         </p>
       </section>
+
+      {intakePending && (
+        <Link
+          href="/levantamiento"
+          className="block rounded-2xl border-2 border-slate-900 bg-white p-5 hover:shadow-sm"
+        >
+          <span className="text-lg font-semibold">
+            Primer paso: completa el levantamiento de información
+          </span>
+          <span className="mt-1 block text-slate-600">
+            10 preguntas sobre tu empresa para que el equipo de prevención
+            prepare tu documentación. {intake.updatedAt ? "Tienes un borrador guardado." : "Toma unos 10 minutos."}
+          </span>
+        </Link>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Lo que tienes que hacer</h2>

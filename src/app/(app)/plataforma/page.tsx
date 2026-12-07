@@ -52,6 +52,12 @@ export default async function PlataformaPage() {
         </h1>
         <div className="flex flex-wrap gap-2">
           <Link
+            href="/plataforma/levantamientos"
+            className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white"
+          >
+            Levantamientos de prevención
+          </Link>
+          <Link
             href="/plataforma/catalogo"
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >

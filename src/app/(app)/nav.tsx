@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 // Menú corto según el tipo de empresa: la contratista carga documentos y la mandante los revisa.
 const CONTRATISTA = [
   { href: "/", label: "Inicio" },
+  { href: "/levantamiento", label: "Levantamiento" },
   { href: "/pendientes", label: "Lo que me falta" },
   { href: "/mi-empresa/documentos", label: "Documentos de la empresa" },
   { href: "/trabajadores", label: "Mis trabajadores" },
@@ -13,6 +14,7 @@ const CONTRATISTA = [
 ];
 const MANDANTE = [
   { href: "/", label: "Inicio" },
+  { href: "/levantamiento", label: "Levantamiento" },
   { href: "/pendientes", label: "Documentos por revisar" },
   { href: "/mi-empresa", label: "Mis contratistas" },
   { href: "/contratos", label: "Contratos" },

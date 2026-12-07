@@ -1,3 +1,4 @@
+import { computeDv } from "../src/lib/rut";
 // Datos de demostración. SOLO para desarrollo y pruebas: se niega a correr en producción.
 import "dotenv/config";
 import bcrypt from "bcryptjs";
@@ -23,10 +24,10 @@ async function main() {
   }
   const passwordHash = await bcrypt.hash(PASSWORD, 12);
 
-  const minera = await db.organization.create({ data: { kind: "MANDANTE", legalName: "Minera Andes Demo SpA", rut: "76.000.001-1" } });
-  const energia = await db.organization.create({ data: { kind: "MANDANTE", legalName: "Energía Pacífico Demo S.A.", rut: "76.000.002-K" } });
-  const montajes = await db.organization.create({ data: { kind: "CONTRATISTA", legalName: "Montajes Norte Demo Ltda.", rut: "77.000.001-5" } });
-  const aseo = await db.organization.create({ data: { kind: "CONTRATISTA", legalName: "Servicios Aseo Demo SpA", rut: "77.000.002-3" } });
+  const minera = await db.organization.create({ data: { kind: "MANDANTE", legalName: "Minera Andes Demo SpA", rut: `76000001-${computeDv("76000001")}` } });
+  const energia = await db.organization.create({ data: { kind: "MANDANTE", legalName: "Energía Pacífico Demo S.A.", rut: `76000002-${computeDv("76000002")}` } });
+  const montajes = await db.organization.create({ data: { kind: "CONTRATISTA", legalName: "Montajes Norte Demo Ltda.", rut: `77000001-${computeDv("77000001")}` } });
+  const aseo = await db.organization.create({ data: { kind: "CONTRATISTA", legalName: "Servicios Aseo Demo SpA", rut: `77000002-${computeDv("77000002")}` } });
 
   const users = [
     { email: "admin.minera@demo.cl", name: "Carla Rojas", org: minera.id, role: "ORG_ADMIN" as const },
