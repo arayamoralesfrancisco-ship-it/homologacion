@@ -56,6 +56,8 @@ model Organization {
   workers                Worker[]
   checklists             Checklist[]
   evidenceDocuments      EvidenceDocument[]
+  evidenceReviews        EvidenceReview[]
+  habilitationDecisions  HabilitationDecision[]
 
   @@map("organizations")
 }
@@ -119,9 +121,10 @@ model ContractorRelationship {
   sharesCompanyBookAt DateTime?          @map("shares_company_book_at")
   createdAt           DateTime           @default(now()) @map("created_at")
 
-  mandante    Organization @relation("MandanteSide", fields: [mandanteId], references: [id], onDelete: Restrict)
-  contratista Organization @relation("ContratistaSide", fields: [contratistaId], references: [id], onDelete: Restrict)
-  contracts   Contract[]
+  mandante      Organization           @relation("MandanteSide", fields: [mandanteId], references: [id], onDelete: Restrict)
+  contratista   Organization           @relation("ContratistaSide", fields: [contratistaId], references: [id], onDelete: Restrict)
+  contracts     Contract[]
+  habilitations HabilitationDecision[]
 
   @@unique([mandanteId, contratistaId])
   @@unique([id, mandanteId, contratistaId], map: "contractor_relationships_id_parties_key")
@@ -503,10 +506,11 @@ model WorkerAssignment {
   createdAt                DateTime         @default(now()) @map("created_at")
   updatedAt                DateTime         @updatedAt @map("updated_at")
 
-  worker     Worker      @relation(fields: [workerId], references: [id], onDelete: Restrict)
-  contract   Contract    @relation(fields: [contractId], references: [id], onDelete: Restrict)
-  site       Site?       @relation(fields: [siteId], references: [id], onDelete: Restrict)
-  checklists Checklist[]
+  worker        Worker                 @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  contract      Contract               @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  site          Site?                  @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  checklists    Checklist[]
+  habilitations HabilitationDecision[]
 
   @@index([workerId])
   @@index([contractId])
@@ -620,8 +624,72 @@ model EvidenceVersion {
   retireReason String?               @map("retire_reason")
 
   document EvidenceDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  reviews  EvidenceReview[]
 
   @@unique([documentId, version])
   @@index([expiresAt])
   @@map("evidence_versions")
+}
+
+// ============================================================
+// Entrega 5: revisión, observaciones, habilitación y homologación.
+// Historial inmutable: nada se edita ni se borra; la decisión vigente es la última.
+// Independiente del estado de pago (no hay relación con suscripciones).
+// ============================================================
+
+enum ReviewOutcome {
+  APROBADO
+  OBSERVADO
+  RECHAZADO
+}
+
+/// Revisión de una versión de documento por una mandante. Cada mandante revisa por su cuenta.
+model EvidenceReview {
+  id         String        @id @default(uuid()) @db.Uuid
+  versionId  String        @map("version_id") @db.Uuid
+  mandanteId String        @map("mandante_id") @db.Uuid
+  outcome    ReviewOutcome
+  comment    String?
+  reviewerId String        @map("reviewer_id") @db.Uuid
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  version  EvidenceVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  mandante Organization    @relation(fields: [mandanteId], references: [id], onDelete: Restrict)
+
+  @@index([versionId, mandanteId, createdAt])
+  @@index([mandanteId])
+  @@map("evidence_reviews")
+}
+
+enum HabilitationScope {
+  ASIGNACION
+  EMPRESA
+}
+
+enum HabilitationOutcome {
+  HABILITADO
+  NO_HABILITADO
+}
+
+/// Habilitación de un trabajador para una asignación, u homologación de una contratista ante una mandante.
+model HabilitationDecision {
+  id             String              @id @default(uuid()) @db.Uuid
+  scope          HabilitationScope
+  assignmentId   String?             @map("assignment_id") @db.Uuid
+  relationshipId String?             @map("relationship_id") @db.Uuid
+  mandanteId     String              @map("mandante_id") @db.Uuid
+  outcome        HabilitationOutcome
+  reason         String
+  /// Resumen del cumplimiento al momento de decidir (conteos por estado).
+  snapshot       Json
+  decidedById    String              @map("decided_by_id") @db.Uuid
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  assignment   WorkerAssignment?       @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  relationship ContractorRelationship? @relation(fields: [relationshipId], references: [id], onDelete: Restrict)
+  mandante     Organization            @relation(fields: [mandanteId], references: [id], onDelete: Restrict)
+
+  @@index([assignmentId, createdAt])
+  @@index([relationshipId, createdAt])
+  @@map("habilitation_decisions")
 }

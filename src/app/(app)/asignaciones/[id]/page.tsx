@@ -5,13 +5,19 @@ import { getAssignment, getChecklist } from "@/server/workers";
 import { ChecklistView } from "@/components/checklist-view";
 import { decideAction } from "../../checklist-actions";
 import { retireEvidenceAction, uploadEvidenceAction } from "../../evidence-actions";
+import { habilitationAction, reviewAction } from "../../review-actions";
+import { getAssignmentCompliance } from "@/server/review";
+import { HabilitationPanel } from "@/components/status";
 
 export default async function AsignacionPage({ params }: PageProps<"/asignaciones/[id]">) {
   const { id } = await params;
   const { ctx } = await requireAccess();
   const a = await getAssignment(ctx, id);
   if (!a) notFound();
-  const checklist = a.checklistId ? await getChecklist(ctx, a.checklistId) : null;
+  const [checklist, compliance] = await Promise.all([
+    a.checklistId ? getChecklist(ctx, a.checklistId) : null,
+    getAssignmentCompliance(ctx, a.id),
+  ]);
   const counts = { APLICA: 0, REVISION: 0, NO_APLICA: 0 };
   checklist?.items.forEach((i) => counts[i.applicability]++);
 
@@ -31,6 +37,18 @@ export default async function AsignacionPage({ params }: PageProps<"/asignacione
           {checklist && <> Basada en «{checklist.templateVersion.template.name}», versión {checklist.templateVersion.version}.</>}
         </p>
       </div>
+      {compliance && (
+        <HabilitationPanel
+          title={`Habilitación para ${a.contract.mandante.legalName}`}
+          scope="ASIGNACION"
+          subjectId={a.id}
+          state={compliance.state}
+          summary={compliance.summary}
+          history={compliance.history}
+          canDecide={compliance.canDecide}
+          action={habilitationAction}
+        />
+      )}
       {checklist && (
         <>
           <div className="flex flex-wrap gap-3 text-sm">
@@ -42,6 +60,8 @@ export default async function AsignacionPage({ params }: PageProps<"/asignacione
             canUpload={checklist.canUpload}
             uploadAction={uploadEvidenceAction}
             retireAction={retireEvidenceAction}
+            reviewAs={checklist.reviewAs}
+            reviewAction={reviewAction}
           />
         </>
       )}

@@ -2,7 +2,8 @@ import type { Applicability } from "@/generated/prisma/client";
 import { OutcomeBadge } from "./outcome";
 import { ActionForm, type FormState } from "./action-form";
 import { Field, Select } from "./fields";
-import { formatDate } from "./labels";
+import { formatDate, reviewOutcomeLabel } from "./labels";
+import { ItemStatusBadge } from "./status";
 
 type Item = {
   id: string;
@@ -20,9 +21,29 @@ type Item = {
   };
   decisions: { reason: string; createdAt: Date; outcome: Applicability | null }[];
   evidence: {
-    versions: { id: string; version: number; fileName: string; sizeBytes: number; issuedAt: Date | null; expiresAt: Date | null; createdAt: Date }[];
+    versions: {
+      id: string;
+      version: number;
+      fileName: string;
+      sizeBytes: number;
+      issuedAt: Date | null;
+      expiresAt: Date | null;
+      createdAt: Date;
+      reviews: Review[];
+    }[];
   } | null;
 };
+
+type Review = {
+  id: string;
+  outcome: keyof typeof reviewOutcomeLabel;
+  comment: string | null;
+  createdAt: Date;
+  mandanteId: string;
+  mandante: { legalName: string };
+};
+
+type Reviewer = { id: string; legalName: string };
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
@@ -39,6 +60,8 @@ export function ChecklistView({
   canUpload = false,
   uploadAction,
   retireAction,
+  reviewAs = [],
+  reviewAction,
 }: {
   items: Item[];
   canDecide: boolean;
@@ -46,6 +69,8 @@ export function ChecklistView({
   canUpload?: boolean;
   uploadAction?: Action;
   retireAction?: Action;
+  reviewAs?: Reviewer[];
+  reviewAction?: Action;
 }) {
   return (
     <div className="space-y-6">
@@ -88,7 +113,14 @@ export function ChecklistView({
                     )}
                   </p>
                   {i.applicability !== "NO_APLICA" && (
-                    <EvidenceBlock item={i} canUpload={canUpload} uploadAction={uploadAction} retireAction={retireAction} />
+                    <EvidenceBlock
+                      item={i}
+                      canUpload={canUpload}
+                      uploadAction={uploadAction}
+                      retireAction={retireAction}
+                      reviewAs={reviewAs}
+                      reviewAction={reviewAction}
+                    />
                   )}
                   {canDecide && (
                     <details className="text-sm">
@@ -124,14 +156,22 @@ function EvidenceBlock({
   canUpload,
   uploadAction,
   retireAction,
+  reviewAs,
+  reviewAction,
 }: {
   item: Item;
   canUpload: boolean;
   uploadAction?: Action;
   retireAction?: Action;
+  reviewAs: Reviewer[];
+  reviewAction?: Action;
 }) {
   const [current, ...older] = item.evidence?.versions ?? [];
-  const expired = current?.expiresAt && current.expiresAt < new Date();
+  const expired = !!current?.expiresAt && current.expiresAt < new Date();
+  // Última revisión de cada mandante sobre la versión actual.
+  const latest = new Map<string, Review>();
+  for (const r of current?.reviews ?? []) if (!latest.has(r.mandanteId)) latest.set(r.mandanteId, r);
+  const latestList = [...latest.values()];
   return (
     <div className="rounded-xl border border-slate-200 p-3 text-sm">
       {current ? (
@@ -150,10 +190,62 @@ function EvidenceBlock({
               )}
             </div>
           </div>
-          <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-800">Documento cargado</span>
+          {expired ? (
+            <ItemStatusBadge status="VENCIDO" />
+          ) : latestList.length === 0 ? (
+            <ItemStatusBadge status="EN_REVISION" />
+          ) : latestList.length === 1 ? (
+            <ItemStatusBadge status={latestList[0].outcome} />
+          ) : null}
         </div>
       ) : (
         <p className="font-medium text-slate-700">Falta este documento</p>
+      )}
+      {latestList.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {latestList.map((r) => (
+            <li key={r.id} className={r.outcome === "APROBADO" ? "text-slate-600" : "rounded-lg bg-amber-50 p-2 text-amber-950"}>
+              {latestList.length > 1 && <ItemStatusBadge status={r.outcome} />} <strong>{r.mandante.legalName}</strong> ·{" "}
+              {reviewOutcomeLabel[r.outcome].toLowerCase()} el {formatDate(r.createdAt)}
+              {r.comment && <> · «{r.comment}»</>}
+              {r.outcome !== "APROBADO" && canUpload && <div className="mt-1 text-sm">Para corregir, carga una versión nueva del documento.</div>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {current && !expired && reviewAction && reviewAs.length > 0 && (
+        <details className="mt-2" open={reviewAs.some((m) => !latest.has(m.id))}>
+          <summary className="cursor-pointer font-medium text-slate-700 underline">Revisar este documento</summary>
+          <ActionForm action={reviewAction} submitLabel="Guardar revisión" className="mt-3 space-y-3 rounded-xl bg-slate-50 p-4">
+            <input type="hidden" name="versionId" value={current.id} />
+            {reviewAs.length === 1 ? (
+              <input type="hidden" name="mandanteId" value={reviewAs[0].id} />
+            ) : (
+              <Field label="Revisas como">
+                <Select name="mandanteId" required>
+                  {reviewAs.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.legalName}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            <Field label="Resultado">
+              <Select name="outcome" required defaultValue="">
+                <option value="" disabled>
+                  Elige…
+                </option>
+                <option value="APROBADO">Aprobar</option>
+                <option value="OBSERVADO">Pedir corrección (con observaciones)</option>
+                <option value="RECHAZADO">Rechazar</option>
+              </Select>
+            </Field>
+            <Field label="Comentario para la empresa" hint="Obligatorio si pides corrección o rechazas: explica qué debe corregir.">
+              <textarea name="comment" rows={2} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+            </Field>
+          </ActionForm>
+        </details>
       )}
       {older.length > 0 && (
         <details className="mt-2 text-slate-500">
@@ -165,6 +257,12 @@ function EvidenceBlock({
                   v{v.version} · {v.fileName}
                 </a>{" "}
                 · {formatDate(v.createdAt)}
+                {v.reviews.map((r) => (
+                  <div key={r.id} className="ml-4">
+                    {r.mandante.legalName}: {reviewOutcomeLabel[r.outcome].toLowerCase()} el {formatDate(r.createdAt)}
+                    {r.comment && <> · «{r.comment}»</>}
+                  </div>
+                ))}
               </li>
             ))}
           </ul>

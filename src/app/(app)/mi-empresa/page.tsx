@@ -5,15 +5,19 @@ import { ProfileForm } from "./profile-form";
 import { ActionForm } from "@/components/action-form";
 import { shareBookAction } from "../evidence-actions";
 import { listCounterparties, listMyOrganizations, listSites } from "@/server/access";
+import { listHomologations } from "@/server/review";
+import { HabilitationBadge } from "@/components/status";
 import { kindLabel, relationshipStatusLabel, roleLabel } from "@/components/labels";
 
 export default async function MiEmpresaPage() {
   const { ctx } = await requireAccess();
-  const [orgs, counterparties, sites] = await Promise.all([
+  const [orgs, counterparties, sites, homologations] = await Promise.all([
     listMyOrganizations(ctx),
     listCounterparties(ctx),
     listSites(ctx),
+    listHomologations(ctx),
   ]);
+  const homologation = new Map(homologations.map((h) => [h.id, h.state]));
   const profiles = Object.fromEntries(await Promise.all(orgs.map(async (o) => [o.id, await getCompanyProfile(ctx, o.id)] as const)));
 
   return (
@@ -56,7 +60,12 @@ export default async function MiEmpresaPage() {
                 <ul className="mt-2 space-y-1 text-sm">
                   {links.map((l) => (
                     <li key={l.relationshipId} className="flex flex-wrap items-center justify-between gap-2 py-1">
-                      <span>
+                      <span className="flex flex-wrap items-center gap-2">
+                        {homologation.has(l.relationshipId) && (
+                          <Link href={`/homologacion/${l.relationshipId}`} title="Ver homologación">
+                            <HabilitationBadge state={homologation.get(l.relationshipId)!} />
+                          </Link>
+                        )}
                         {l.organization.legalName}
                         <span className="text-slate-500">
                           {" "}

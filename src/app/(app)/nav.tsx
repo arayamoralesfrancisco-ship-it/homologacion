@@ -8,6 +8,7 @@ const items = [
   { href: "/mi-empresa", label: "Mi empresa" },
   { href: "/trabajadores", label: "Trabajadores" },
   { href: "/contratos", label: "Mis contratos" },
+  { href: "/pendientes", label: "Pendientes" },
   { href: "/requisitos", label: "Requisitos" },
 ];
 

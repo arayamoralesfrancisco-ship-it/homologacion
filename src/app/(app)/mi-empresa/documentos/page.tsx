@@ -6,6 +6,7 @@ import { db } from "@/server/db";
 import { ChecklistView } from "@/components/checklist-view";
 import { decideAction } from "../../checklist-actions";
 import { retireEvidenceAction, uploadEvidenceAction } from "../../evidence-actions";
+import { reviewAction } from "../../review-actions";
 
 export default async function DocumentosPage({ searchParams }: PageProps<"/mi-empresa/documentos">) {
   const { ctx } = await requireAccess();
@@ -31,6 +32,9 @@ export default async function DocumentosPage({ searchParams }: PageProps<"/mi-em
       <div>
         <h1 className="text-2xl font-semibold">Documentos legales de la empresa</h1>
         <p className="text-slate-600">{orgName}</p>
+        {!m && checklist.reviewAs.length > 0 && (
+          <p className="mt-2 text-sm text-slate-700">Revisa cada documento cargado: apruébalo o explica qué debe corregir la empresa.</p>
+        )}
         <p className="mt-2 text-sm text-slate-500">
           Calculado con los datos de tu empresa. Si falta información, el documento queda «por confirmar». Basado en «
           {checklist.templateVersion.template.name}», versión {checklist.templateVersion.version}.
@@ -40,6 +44,8 @@ export default async function DocumentosPage({ searchParams }: PageProps<"/mi-em
             canUpload={checklist.canUpload}
             uploadAction={uploadEvidenceAction}
             retireAction={retireEvidenceAction}
+            reviewAs={checklist.reviewAs}
+            reviewAction={reviewAction}
           />
     </div>
   );

@@ -352,6 +352,7 @@ export async function getChecklist(ctx: AccessContext, checklistId: string) {
       ],
     },
     include: {
+      assignment: { select: { contract: { select: { mandanteId: true } } } },
       templateVersion: { select: { version: true, template: { select: { name: true, statusVocabulary: true } } } },
       items: {
         orderBy: { position: "asc" },
@@ -373,7 +374,13 @@ export async function getChecklist(ctx: AccessContext, checklistId: string) {
               versions: {
                 where: { status: { not: "RETIRADA" } },
                 orderBy: { version: "desc" },
-                select: { id: true, version: true, status: true, fileName: true, sizeBytes: true, issuedAt: true, expiresAt: true, createdAt: true },
+                select: {
+                  id: true, version: true, status: true, fileName: true, sizeBytes: true, issuedAt: true, expiresAt: true, createdAt: true,
+                  reviews: {
+                    orderBy: { createdAt: "desc" },
+                    select: { id: true, outcome: true, comment: true, createdAt: true, mandanteId: true, mandante: { select: { legalName: true } } },
+                  },
+                },
               },
             },
           },
@@ -383,10 +390,34 @@ export async function getChecklist(ctx: AccessContext, checklistId: string) {
   });
   if (!c) return null;
   const mine = ctx.memberships.find((m) => m.organizationId === c.organizationId);
+  const myMandantes = ids(ctx, "MANDANTE");
+  // Mandantes que pueden revisar este checklist como la persona actual.
+  let reviewAs: string[] = [];
+  const reviewerOf = ctx.memberships.filter((m) => m.kind === "MANDANTE" && (m.role === "ORG_ADMIN" || m.role === "EVALUADOR")).map((m) => m.organizationId);
+  if (c.kind === "INGRESO_TRABAJADOR") reviewAs = reviewerOf.filter((id) => id === c.assignment?.contract.mandanteId);
+  else if (reviewerOf.length) {
+    const rels = await db.contractorRelationship.findMany({
+      where: { contratistaId: c.organizationId, mandanteId: { in: reviewerOf }, sharesCompanyBook: true, status: "ACTIVA" },
+      select: { mandanteId: true },
+    });
+    reviewAs = rels.map((r) => r.mandanteId);
+  }
   return {
     ...c,
     canUpload: !!mine && (WRITE_ROLES as readonly string[]).includes(mine.role),
-    items: c.items.map((i) => ({ ...i, applicability: effectiveApplicability(i) })),
+    reviewAs: reviewAs.map((id) => ({ id, legalName: ctx.memberships.find((m) => m.organizationId === id)!.legalName })),
+    items: c.items.map((i) => ({
+      ...i,
+      applicability: effectiveApplicability(i),
+      // Una mandante solo ve sus propias revisiones; la contratista ve las de todas sus mandantes.
+      evidence: i.evidence && {
+        ...i.evidence,
+        versions: i.evidence.versions.map((v) => ({
+          ...v,
+          reviews: mine ? v.reviews : v.reviews.filter((r) => myMandantes.includes(r.mandanteId)),
+        })),
+      },
+    })),
   };
 }
 
