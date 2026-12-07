@@ -70,6 +70,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               Suscripción y pagos
             </Link>
           )}
+          <Link href="/terminos" className="hover:underline">
+            Términos
+          </Link>
+          <Link href="/privacidad" className="hover:underline">
+            Privacidad
+          </Link>
           {user.isPlatformAdmin && (
             <Link href="/plataforma" className="hover:underline">
               Plataforma
