@@ -1,55 +1,100 @@
 import Link from "next/link";
 import { requireAccess } from "@/server/auth/current";
-import { listContracts, listCounterparties, listSites } from "@/server/access";
+import { getOverview } from "@/server/overview";
 import { kindLabel, roleLabel } from "@/components/labels";
 
 export default async function InicioPage() {
   const { user, ctx } = await requireAccess();
-  const [contracts, counterparties, sites] = await Promise.all([
-    listContracts(ctx),
-    listCounterparties(ctx),
-    listSites(ctx),
-  ]);
   const firstName = user.name.split(" ")[0];
+  if (ctx.memberships.length === 0) {
+    return (
+      <div className="space-y-2">
+        <h1 className="text-2xl font-semibold">Hola, {firstName}</h1>
+        <p className="text-slate-600">Tu cuenta aún no está asociada a ninguna empresa. Pide a un administrador que te agregue.</p>
+      </div>
+    );
+  }
+  const o = await getOverview(ctx);
+  const tasks: { n: number; label: string; href: string; tone: "red" | "amber" | "sky" }[] = [];
+  if (o.isReviewer) {
+    tasks.push({ n: o.inbox.length, label: "documentos por revisar", href: "/pendientes#revisar", tone: "sky" });
+    tasks.push({ n: o.listasParaHabilitar.length, label: "trabajadores listos para habilitar", href: "/pendientes#habilitar", tone: "sky" });
+  }
+  tasks.push({ n: o.requierenRevision.length, label: "habilitaciones que requieren revisión", href: "/pendientes#requieren-revision", tone: "amber" });
+  if (o.isContratista) {
+    tasks.push({ n: o.observations.length, label: "documentos para corregir", href: "/pendientes#corregir", tone: "red" });
+    tasks.push({ n: o.documentosFaltantes, label: "documentos por cargar", href: "/pendientes#faltantes", tone: "amber" });
+    tasks.push({ n: o.porConfirmar, label: "requisitos por confirmar si corresponden", href: "/pendientes#faltantes", tone: "amber" });
+  }
+  tasks.push({ n: o.vencidos.length, label: "documentos vencidos", href: "/pendientes#vencimientos", tone: "red" });
+  tasks.push({ n: o.porVencer.length, label: "documentos vencen en los próximos 30 días", href: "/pendientes#vencimientos", tone: "amber" });
+  const todo = tasks.filter((t) => t.n > 0);
+  const toneCls = { red: "border-red-200 bg-red-50 text-red-900", amber: "border-amber-200 bg-amber-50 text-amber-900", sky: "border-sky-200 bg-sky-50 text-sky-900" };
 
   return (
     <div className="space-y-8">
       <section>
         <h1 className="text-2xl font-semibold">Hola, {firstName}</h1>
-        {ctx.memberships.length === 0 ? (
-          <p className="mt-2 text-slate-600">
-            Tu cuenta aún no está asociada a ninguna empresa. Pide a un administrador que te agregue.
+        <p className="mt-1 text-slate-600">
+          {ctx.memberships.map((m) => `${m.legalName} (${kindLabel[m.kind]} · ${roleLabel[m.role]})`).join(" · ")}
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Qué hacer ahora</h2>
+        {todo.length === 0 ? (
+          <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
+            <span aria-hidden>✓ </span>Todo al día. No tienes tareas pendientes.
           </p>
         ) : (
-          <p className="mt-1 text-slate-600">
-            {ctx.memberships
-              .map((m) => `${m.legalName} (${kindLabel[m.kind]} · ${roleLabel[m.role]})`)
-              .join(" · ")}
-          </p>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {todo.map((t) => (
+              <li key={t.label}>
+                <Link href={t.href} className={`flex items-center gap-3 rounded-2xl border p-4 hover:shadow-sm ${toneCls[t.tone]}`}>
+                  <span className="text-3xl font-semibold">{t.n}</span>
+                  <span>{t.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <Tile href="/contratos" label="Contratos" value={contracts.length} />
-        <Tile href="/mi-empresa" label="Empresas vinculadas" value={counterparties.length} />
-        <Tile href="/mi-empresa" label="Faenas" value={sites.length} />
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="font-semibold">Al día</h2>
+        <p className="mt-1 text-slate-700">
+          {o.asignacionesActivas === 0 ? (
+            "Aún no hay trabajadores asignados a contratos."
+          ) : (
+            <>
+              <strong>{o.habilitados}</strong> de <strong>{o.asignacionesActivas}</strong> asignaciones activas de trabajadores están habilitadas.
+            </>
+          )}
+        </p>
+        <p className="mt-1 text-xs text-slate-400">Cuenta cada trabajador una vez por contrato o faena donde está asignado.</p>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
-        <h2 className="font-semibold">Pendientes</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Aquí verás qué documentos faltan, qué vence pronto y qué debes revisar. Llega en las próximas entregas.
-        </p>
+      <section>
+        <h2 className="mb-3 text-lg font-semibold">Accesos directos</h2>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {o.isContratista && (
+            <Link href="/trabajadores/nuevo" className="rounded-lg bg-slate-900 px-3 py-2 text-white">
+              Registrar trabajador
+            </Link>
+          )}
+          {o.isContratista && (
+            <Link href="/mi-empresa/documentos" className="rounded-lg border border-slate-300 px-3 py-2">
+              Documentos legales de mi empresa
+            </Link>
+          )}
+          <Link href="/contratos" className="rounded-lg border border-slate-300 px-3 py-2">
+            Mis contratos
+          </Link>
+          <Link href="/informes" className="rounded-lg border border-slate-300 px-3 py-2">
+            Descargar informes
+          </Link>
+        </div>
       </section>
     </div>
-  );
-}
-
-function Tile({ href, label, value }: { href: string; label: string; value: number }) {
-  return (
-    <Link href={href} className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-slate-400">
-      <div className="text-3xl font-semibold">{value}</div>
-      <div className="mt-1 text-sm text-slate-600">{label}</div>
-    </Link>
   );
 }

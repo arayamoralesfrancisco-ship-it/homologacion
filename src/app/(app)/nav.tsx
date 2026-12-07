@@ -9,13 +9,13 @@ const items = [
   { href: "/trabajadores", label: "Trabajadores" },
   { href: "/contratos", label: "Mis contratos" },
   { href: "/pendientes", label: "Pendientes" },
-  { href: "/requisitos", label: "Requisitos" },
+  { href: "/informes", label: "Informes" },
 ];
 
 export function Nav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Principal" className="flex gap-1 overflow-x-auto">
+    <nav aria-label="Principal" className="flex flex-wrap gap-1">
       {items.map((item) => {
         const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
         return (

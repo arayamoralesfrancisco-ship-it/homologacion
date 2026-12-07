@@ -73,9 +73,11 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  memberships Membership[]
-  sessions    Session[]
-  auditLogs   AuditLog[]
+  memberships             Membership[]
+  sessions                Session[]
+  auditLogs               AuditLog[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@map("users")
 }
@@ -692,4 +694,40 @@ model HabilitationDecision {
   @@index([assignmentId, createdAt])
   @@index([relationshipId, createdAt])
   @@map("habilitation_decisions")
+}
+
+// ============================================================
+// Entrega 6: avisos dentro de la aplicación.
+// ============================================================
+
+/// Aviso para una persona. dedupKey evita repetir el mismo aviso (por ejemplo, un vencimiento).
+model Notification {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  kind           String
+  title          String
+  body           String?
+  href           String?
+  dedupKey       String?   @map("dedup_key")
+  readAt         DateTime? @map("read_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupKey])
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+/// Preferencias de avisos por persona y tipo. Sin registro = activado.
+model NotificationPreference {
+  userId  String  @map("user_id") @db.Uuid
+  kind    String
+  enabled Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind])
+  @@map("notification_preferences")
 }

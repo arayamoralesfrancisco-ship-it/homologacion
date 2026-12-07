@@ -3,6 +3,8 @@ import { db } from "./db";
 import { AccessDenied, type AccessContext } from "./access";
 import { ValidationError, effectiveApplicability } from "./workers";
 import type { Applicability, HabilitationOutcome, ReviewOutcome } from "@/generated/prisma/client";
+import { startOfToday } from "@/lib/dates";
+import { notifyOrganization, ROLES } from "./notifications";
 
 /**
  * Entrega 5: revisión de documentos, observaciones, habilitación y homologación.
@@ -28,9 +30,7 @@ type StatusInput = {
   current: { expiresAt: Date | null; reviews: { mandanteId: string; outcome: ReviewOutcome; createdAt: Date }[] } | null;
 };
 
-export function startOfToday(now = new Date()) {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-}
+export { startOfToday };
 
 /** Estado de un requisito para una mandante dada. Función pura. */
 export function itemStatus(item: StatusInput, mandanteId: string, today = startOfToday()): ItemStatus {
@@ -66,7 +66,7 @@ export function effectiveHabilitation(last: { outcome: HabilitationOutcome } | n
 
 // ---------- Carga de ítems con documentos y revisiones ----------
 
-const itemsInclude = {
+export const itemsInclude = {
   orderBy: { position: "asc" as const },
   include: {
     requirementVersion: { select: { originalText: true, explanatoryText: true, requirement: { select: { code: true } } } },
@@ -89,7 +89,7 @@ type LoadedItem = {
   evidence: { versions: { id: string; expiresAt: Date | null; reviews: { mandanteId: string; outcome: ReviewOutcome; createdAt: Date; comment: string | null }[] }[] } | null;
 };
 
-function statusesFor(items: LoadedItem[], mandanteId: string, today = startOfToday()) {
+export function statusesFor(items: LoadedItem[], mandanteId: string, today = startOfToday()) {
   return items.map((i) => {
     const current = i.evidence?.versions[0] ?? null;
     const status = itemStatus({ applicability: effectiveApplicability(i), current }, mandanteId, today);
@@ -140,7 +140,7 @@ export async function reviewEvidence(
     throw new ValidationError("Explica qué debe corregir la empresa (al menos 10 caracteres).");
   }
 
-  return db.$transaction(async (tx) => {
+  const review = await db.$transaction(async (tx) => {
     const review = await tx.evidenceReview.create({
       data: { versionId: v.id, mandanteId: input.mandanteId, outcome: input.outcome, comment, reviewerId: ctx.userId },
     });
@@ -156,6 +156,31 @@ export async function reviewEvidence(
     });
     return review;
   });
+  const mandanteName = ctx.memberships.find((m) => m.organizationId === input.mandanteId)!.legalName;
+  await safeNotify(() =>
+    notifyOrganization({
+      organizationId: cl.organizationId,
+      roles: ROLES.WRITERS,
+      kind: input.outcome === "APROBADO" ? "DOCUMENTO_APROBADO" : "DOCUMENTO_OBSERVADO",
+      title:
+        input.outcome === "APROBADO"
+          ? `${mandanteName} aprobó un documento`
+          : `${mandanteName} pidió corregir un documento`,
+      body: comment,
+      href: cl.assignmentId ? `/asignaciones/${cl.assignmentId}` : `/mi-empresa/documentos?org=${cl.organizationId}`,
+      dedupKey: `revision:${review.id}`,
+    }),
+  );
+  return review;
+}
+
+/** Un aviso que falla no debe deshacer la acción principal (ya guardada y auditada). */
+export async function safeNotify(fn: () => Promise<unknown>) {
+  try {
+    await fn();
+  } catch (e) {
+    console.error("No se pudo crear el aviso", e);
+  }
 }
 
 // ---------- Habilitación del trabajador (por asignación) ----------
@@ -246,7 +271,7 @@ export async function decideHabilitation(
     throw new ValidationError("Solo se puede habilitar cuando todos los requisitos que corresponden están aprobados y vigentes.");
   }
   const { complete, ...counts } = view.summary;
-  return db.$transaction(async (tx) => {
+  const decision = await db.$transaction(async (tx) => {
     const d = await tx.habilitationDecision.create({
       data: {
         scope: input.scope,
@@ -271,6 +296,24 @@ export async function decideHabilitation(
     });
     return d;
   });
+  const contratistaId =
+    "relationship" in view
+      ? view.relationship.contratista.id
+      : (await db.workerAssignment.findUniqueOrThrow({ where: { id: input.subjectId }, include: { worker: true } })).worker.employerId;
+  const mandanteName = ctx.memberships.find((m) => m.organizationId === mandanteId)!.legalName;
+  const what = input.scope === "ASIGNACION" ? "un trabajador" : "tu empresa";
+  await safeNotify(() =>
+    notifyOrganization({
+      organizationId: contratistaId,
+      roles: ROLES.WRITERS,
+      kind: "HABILITACION",
+      title: `${mandanteName}: ${input.outcome === "HABILITADO" ? "habilitó" : "no habilitó"} a ${what}`,
+      body: reason,
+      href: input.scope === "ASIGNACION" ? `/asignaciones/${input.subjectId}` : `/homologacion/${input.subjectId}`,
+      dedupKey: `habilitacion:${decision.id}`,
+    }),
+  );
+  return decision;
 }
 
 // ---------- Bandeja de revisión de la mandante ----------

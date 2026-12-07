@@ -5,6 +5,8 @@ import { audit } from "./audit";
 import { AccessDenied, type AccessContext } from "./access";
 import { getStorage } from "./storage";
 import { ValidationError, effectiveApplicability } from "./workers";
+import { notifyOrganization, ROLES } from "./notifications";
+import { safeNotify } from "./review";
 
 /** Límite por archivo. Vercel acepta como máximo ~4,5 MB por solicitud. */
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -115,6 +117,29 @@ export async function uploadEvidence(ctx: AccessContext, input: UploadInput) {
     });
     return version;
   });
+  // Avisar a quien debe revisarlo.
+  const cl = item.checklist;
+  const mandantes = cl.assignment
+    ? [cl.assignment.contract.mandanteId]
+    : (
+        await db.contractorRelationship.findMany({
+          where: { contratistaId: orgId, sharesCompanyBook: true, status: "ACTIVA" },
+          select: { mandanteId: true },
+        })
+      ).map((r) => r.mandanteId);
+  const orgName = m.legalName;
+  for (const mandanteId of mandantes) {
+    await safeNotify(() =>
+      notifyOrganization({
+        organizationId: mandanteId,
+        roles: ROLES.REVIEWERS,
+        kind: "DOCUMENTO_POR_REVISAR",
+        title: `${orgName} cargó un documento para revisar`,
+        href: cl.assignmentId ? `/asignaciones/${cl.assignmentId}` : `/mi-empresa/documentos?org=${orgId}`,
+        dedupKey: `revisar:${result.id}:${mandanteId}`,
+      }),
+    );
+  }
   return result;
 }
 
