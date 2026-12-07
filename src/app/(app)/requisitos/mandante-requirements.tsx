@@ -88,6 +88,7 @@ export function MandanteRequirements({
           action={createRequirementAction}
           submitLabel="Crear requisito"
           className="mt-4 space-y-3"
+          draftKey={`requisito-${m.mandanteId}`}
         >
           <input type="hidden" name="mandanteId" value={m.mandanteId} />
           <div className="grid gap-3 sm:grid-cols-2">

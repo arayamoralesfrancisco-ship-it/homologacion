@@ -44,6 +44,7 @@ export function ProfileForm({
       action={saveProfileAction}
       submitLabel="Guardar datos"
       className="grid gap-4 sm:grid-cols-2"
+      draftKey={`perfil-${organizationId}`}
     >
       <input type="hidden" name="organizationId" value={organizationId} />
       <Field label="Actividad o rubro">

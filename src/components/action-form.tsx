@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
 
 export type FormState = { error?: string; ok?: string };
 
@@ -11,16 +11,30 @@ export function ActionForm({
   submitLabel,
   pendingLabel = "Guardando…",
   className = "space-y-4",
+  draftKey,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   children: ReactNode;
   submitLabel: string;
   pendingLabel?: string;
   className?: string;
+  /** Si se indica, lo escrito se guarda en esta pestaña del navegador hasta enviarlo con éxito. */
+  draftKey?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  const ref = useRef<HTMLFormElement>(null);
+  const key = draftKey && `borrador:${draftKey}`;
+  useEffect(() => {
+    if (key && ref.current) restoreDraft(ref.current, key);
+  }, [key]);
+  useEffect(() => {
+    if (key && state.ok) sessionStorage.removeItem(key);
+  }, [key, state]);
   return (
     <form
+      ref={ref}
+      onInput={key ? (e) => saveDraft(e.currentTarget, key) : undefined}
+      onChange={key ? (e) => saveDraft(e.currentTarget, key) : undefined}
       action={formAction}
       // Envío manual: así un error no borra lo que la persona ya escribió.
       onSubmit={(e) => {
@@ -46,4 +60,34 @@ export function ActionForm({
       </button>
     </form>
   );
+}
+
+// shortcut: sessionStorage (solo esta pestaña) para no dejar datos personales en equipos compartidos; si se pide retomar otro día, guardar el borrador en el servidor.
+function saveDraft(form: HTMLFormElement, key: string) {
+  const entries: [string, string][] = [];
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) {
+    if (!el.name || ["hidden", "password", "file", "submit"].includes(el.type)) continue;
+    if ((el.type === "checkbox" || el.type === "radio") && !el.checked) continue;
+    entries.push([el.name, el.value]);
+  }
+  try {
+    sessionStorage.setItem(key, JSON.stringify(entries));
+  } catch {}
+}
+
+function restoreDraft(form: HTMLFormElement, key: string) {
+  let entries: [string, string][];
+  try {
+    entries = JSON.parse(sessionStorage.getItem(key) ?? "null");
+  } catch {
+    return;
+  }
+  if (!Array.isArray(entries)) return;
+  const names = new Set(entries.map(([n]) => n));
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) {
+    if (!el.name || !names.has(el.name) || ["hidden", "password", "file", "submit"].includes(el.type)) continue;
+    const values = entries.filter(([n]) => n === el.name).map(([, v]) => v);
+    if (el.type === "checkbox" || el.type === "radio") el.checked = values.includes(el.value);
+    else el.value = values[0];
+  }
 }
