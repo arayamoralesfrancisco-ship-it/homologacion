@@ -43,7 +43,14 @@ class S3Storage implements Storage {
   }
   async put(key: string, data: Buffer, contentType: string) {
     await this.client.send(
-      new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: data, ContentType: contentType, IfNoneMatch: "*" }),
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: data,
+        ContentType: contentType,
+        // Nunca sobrescribir (las claves ya son aleatorias). Algunos proveedores no lo soportan: S3_CONDITIONAL_PUT=0.
+        ...(process.env.S3_CONDITIONAL_PUT === "0" ? {} : { IfNoneMatch: "*" }),
+      }),
     );
   }
   async get(key: string) {

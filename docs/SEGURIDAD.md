@@ -20,7 +20,7 @@ Documento de trabajo. Describe los controles **implementados** y los **pendiente
 | R8 | CSRF | Baja | Medio | Las Server Actions de Next.js verifican el origen. Cookies `SameSite=Lax`. | — |
 | R9 | Secretos expuestos | Baja | Crítico | Los secretos van en variables de entorno, nunca en el repositorio (`.env` ignorado). El secreto TOTP se cifra con AES-256-GCM (`APP_ENCRYPTION_KEY`). La tarea diaria exige `CRON_SECRET`. | Rotación periódica de claves. |
 | R10 | Decisión automática errónea de cumplimiento | Media | Alto | La IA y el motor de reglas **nunca aprueban**: un dato faltante da «requiere revisión». Habilitar y homologar son decisiones humanas, con motivo, y caen solas si algo cambia. | Validación profesional de umbrales y referencias genéricas (Entrega 2). |
-| R11 | Pérdida de datos | Baja | Crítico | Base administrada con respaldos del proveedor (Supabase). Las migraciones nunca borran datos. | **Probar una restauración** antes de operar con datos reales. |
+| R11 | Pérdida de datos | Baja | Crítico | Base administrada con respaldos del proveedor (Supabase). Las migraciones nunca borran datos. | Simulacro local exitoso (docs/REVISION_FINAL.md §4). **Probar una restauración en Supabase** antes de operar con datos reales. |
 | R12 | Abuso del enlace de invitación o restablecimiento | Baja | Alto | Token aleatorio guardado solo como hash. Un solo uso. Vence en 7 días (invitación) o 1 hora (restablecimiento). Si la cuenta ya existe, la invitación pide su contraseña. Un administrador no puede restablecer a alguien que también pertenece a otra empresa. | Envío por correo (hoy el administrador copia el enlace). |
 
 ## 2. Matriz de permisos
