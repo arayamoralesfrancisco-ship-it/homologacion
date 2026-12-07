@@ -27,7 +27,7 @@ export type ItemStatus = "NO_CORRESPONDE" | "POR_CONFIRMAR" | "FALTA" | "VENCIDO
 
 type StatusInput = {
   applicability: Applicability;
-  current: { expiresAt: Date | null; reviews: { mandanteId: string; outcome: ReviewOutcome; createdAt: Date }[] } | null;
+  current: { expiresAt: Date | null; reviews: { mandanteId: string; outcome: ReviewOutcome; createdAt: Date; response?: { createdAt: Date } | null }[] } | null;
 };
 
 export { startOfToday };
@@ -41,7 +41,8 @@ export function itemStatus(item: StatusInput, mandanteId: string, today = startO
   const last = item.current.reviews
     .filter((r) => r.mandanteId === mandanteId)
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-  return last ? last.outcome : "EN_REVISION";
+  if (!last || (last.outcome !== "APROBADO" && last.response)) return "EN_REVISION"; // respondida: vuelve a revisión
+  return last.outcome;
 }
 
 export type Summary = Record<ItemStatus, number> & { total: number; complete: boolean };
@@ -74,7 +75,7 @@ export const itemsInclude = {
       select: {
         versions: {
           where: { status: "VIGENTE" as const },
-          select: { id: true, expiresAt: true, reviews: { select: { mandanteId: true, outcome: true, createdAt: true, comment: true } } },
+          select: { id: true, expiresAt: true, reviews: { select: { mandanteId: true, outcome: true, createdAt: true, comment: true, response: { select: { createdAt: true } } } } },
         },
       },
     },
@@ -86,7 +87,7 @@ type LoadedItem = {
   computedApplicability: Applicability;
   manualApplicability: Applicability | null;
   requirementVersion: { originalText: string; explanatoryText: string | null; requirement: { code: string } };
-  evidence: { versions: { id: string; expiresAt: Date | null; reviews: { mandanteId: string; outcome: ReviewOutcome; createdAt: Date; comment: string | null }[] }[] } | null;
+  evidence: { versions: { id: string; expiresAt: Date | null; reviews: { mandanteId: string; outcome: ReviewOutcome; createdAt: Date; comment: string | null; response?: { createdAt: Date } | null }[] }[] } | null;
 };
 
 export function statusesFor(items: LoadedItem[], mandanteId: string, today = startOfToday()) {
@@ -172,6 +173,52 @@ export async function reviewEvidence(
     }),
   );
   return review;
+}
+
+// ---------- Responder una observación (acción correctiva sin subir otro archivo) ----------
+
+export async function respondToReview(ctx: AccessContext, input: { reviewId: string; text: string }) {
+  if (!isUuid(input.reviewId)) throw new AccessDenied();
+  const text = input.text.trim();
+  if (text.length < 10 || text.length > 2000) throw new ValidationError("Explica qué corregiste o por qué el documento sí cumple (entre 10 y 2.000 caracteres).");
+  const r = await db.evidenceReview.findUnique({
+    where: { id: input.reviewId },
+    include: {
+      response: { select: { id: true } },
+      mandante: { select: { legalName: true } },
+      version: { include: { document: { include: { checklistItem: { include: { checklist: true } } } } } },
+    },
+  });
+  if (!r) throw new AccessDenied();
+  const doc = r.version.document;
+  const m = ctx.memberships.find((x) => x.organizationId === doc.organizationId);
+  if (!m || !ROLES.WRITERS.includes(m.role)) throw new AccessDenied();
+  if (r.outcome === "APROBADO") throw new ValidationError("Este documento ya fue aprobado.");
+  if (r.response) throw new ValidationError("Ya respondiste esta observación.");
+  if (r.version.status !== "VIGENTE") throw new ValidationError("El documento fue reemplazado; la observación ya no aplica.");
+  const newer = await db.evidenceReview.count({ where: { versionId: r.versionId, mandanteId: r.mandanteId, createdAt: { gt: r.createdAt } } });
+  if (newer) throw new ValidationError("La mandante ya hizo una revisión más reciente.");
+
+  const response = await db.$transaction(async (tx) => {
+    const response = await tx.reviewResponse.create({ data: { reviewId: r.id, organizationId: doc.organizationId, authorId: ctx.userId, text } });
+    await tx.auditLog.create({
+      data: { action: "REVIEW_RESPONDED", actorUserId: ctx.userId, organizationId: doc.organizationId, entityType: "evidence_review", entityId: r.id, metadata: { mandanteId: r.mandanteId } },
+    });
+    return response;
+  });
+  const cl = doc.checklistItem.checklist;
+  await safeNotify(() =>
+    notifyOrganization({
+      organizationId: r.mandanteId,
+      roles: ROLES.REVIEWERS,
+      kind: "DOCUMENTO_POR_REVISAR",
+      title: `${m.legalName} respondió una observación`,
+      body: text,
+      href: cl.assignmentId ? `/asignaciones/${cl.assignmentId}` : `/mi-empresa/documentos?org=${cl.organizationId}`,
+      dedupKey: `respuesta:${response.id}`,
+    }),
+  );
+  return response;
 }
 
 /** Un aviso que falla no debe deshacer la acción principal (ya guardada y auditada). */
@@ -342,7 +389,7 @@ export async function listReviewInbox(ctx: AccessContext) {
     },
     orderBy: { createdAt: "asc" },
     include: {
-      reviews: { where: { mandanteId: { in: mandanteIds } }, select: { mandanteId: true } },
+      reviews: { where: { mandanteId: { in: mandanteIds } }, orderBy: { createdAt: "desc" }, select: { mandanteId: true, outcome: true, response: { select: { text: true } } } },
       document: {
         include: {
           organization: { select: { legalName: true } },
@@ -369,12 +416,15 @@ export async function listReviewInbox(ctx: AccessContext) {
     const cl = item.checklist;
     const forMandantes = cl.kind === "INGRESO_TRABAJADOR" ? [cl.assignment!.contract.mandanteId] : cl.organization.asContratista.map((r) => r.mandanteId);
     for (const mandanteId of forMandantes) {
-      if (!mandanteIds.includes(mandanteId) || v.reviews.some((r) => r.mandanteId === mandanteId)) continue;
+      if (!mandanteIds.includes(mandanteId)) continue;
+      const last = v.reviews.find((r) => r.mandanteId === mandanteId);
+      if (last && !(last.outcome !== "APROBADO" && last.response)) continue; // revisado y sin respuesta nueva
       out.push({
         versionId: v.id,
         mandanteId,
         uploadedAt: v.createdAt,
         expired: !!v.expiresAt && v.expiresAt < today,
+        response: last?.response?.text ?? null,
         contratista: v.document.organization.legalName,
         code: item.requirementVersion.requirement.code,
         text: item.requirementVersion.explanatoryText ?? item.requirementVersion.originalText,
@@ -408,7 +458,7 @@ export async function listObservations(ctx: AccessContext) {
   const versions = await db.evidenceVersion.findMany({
     where: { status: "VIGENTE", document: { organizationId: { in: orgIds } }, reviews: { some: { outcome: { not: "APROBADO" } } } },
     include: {
-      reviews: { orderBy: { createdAt: "desc" }, include: { mandante: { select: { legalName: true } } } },
+      reviews: { orderBy: { createdAt: "desc" }, include: { mandante: { select: { legalName: true } }, response: { select: { text: true, createdAt: true } } } },
       document: {
         include: {
           checklistItem: {
@@ -428,7 +478,7 @@ export async function listObservations(ctx: AccessContext) {
     const item = v.document.checklistItem;
     const cl = item.checklist;
     for (const r of latestByMandante.values()) {
-      if (r.outcome === "APROBADO") continue;
+      if (r.outcome === "APROBADO" || r.response) continue; // respondida: ahora la tiene la mandante
       out.push({
         reviewId: r.id,
         outcome: r.outcome,

@@ -11,7 +11,9 @@ import {
   getAssignmentCompliance,
   getCompanyHomologation,
   itemStatus,
+  listObservations,
   listReviewInbox,
+  respondToReview,
   reviewEvidence,
   summarize,
 } from "@/server/review";
@@ -143,6 +145,34 @@ describe("Revisión de documentos", () => {
     expect((await reviewsOf(cx)).length).toBe(2);
     // A no puede ver la homologación de B.
     expect(await getCompanyHomologation(ca, s.rels.relBX.id)).toBeNull();
+  });
+});
+
+describe("Responder una observación sin subir otro archivo", () => {
+  it("la contratista responde, vuelve a revisión y la mandante decide", async () => {
+    const ce = await ctx(s.users.evaluadorA.id);
+    const cx = await ctx(s.users.adminX.id);
+    const v = await upload(ci01);
+    const r = await reviewEvidence(ce, { versionId: v.id, mandanteId: s.orgs.mandanteA.id, outcome: "OBSERVADO", comment: "Falta la firma del trabajador" });
+    const status = async () => (await getAssignmentCompliance(ce, assignmentId))!.items.find((i) => i.itemId === ci01)!.status;
+    expect((await listObservations(cx)).map((o) => o.reviewId)).toEqual([r.id]);
+
+    await expect(respondToReview(cx, { reviewId: r.id, text: "corto" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(respondToReview(ce, { reviewId: r.id, text: "La mandante no puede responder" })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(respondToReview(await ctx(s.users.adminY.id), { reviewId: r.id, text: "Otra contratista no puede responder" })).rejects.toBeInstanceOf(AccessDenied);
+    await respondToReview(cx, { reviewId: r.id, text: "La firma está en la página 2 del documento" });
+    await expect(respondToReview(cx, { reviewId: r.id, text: "Segunda respuesta no permitida" })).rejects.toBeInstanceOf(ValidationError);
+
+    expect(await status()).toBe("EN_REVISION");
+    expect(await listObservations(cx)).toEqual([]);
+    expect((await listReviewInbox(ce)).map((x) => x.response)).toEqual(["La firma está en la página 2 del documento"]);
+    expect(await listReviewInbox(await ctx(s.users.adminB.id))).toEqual([]);
+
+    await reviewEvidence(ce, { versionId: v.id, mandanteId: s.orgs.mandanteA.id, outcome: "APROBADO" });
+    expect(await status()).toBe("APROBADO");
+    expect(await listReviewInbox(ce)).toEqual([]);
+    const resp = await db.reviewResponse.findFirstOrThrow({ where: { reviewId: r.id } });
+    await expect(db.reviewResponse.update({ where: { id: resp.id }, data: { text: "Texto cambiado después" } })).rejects.toThrow();
   });
 });
 

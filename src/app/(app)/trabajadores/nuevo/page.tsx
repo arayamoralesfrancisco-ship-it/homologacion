@@ -7,23 +7,37 @@ import { createWorkerAction } from "../actions";
 
 export default async function NuevoTrabajadorPage() {
   const { ctx } = await requireAccess();
-  const employers = ctx.memberships.filter((m) => m.kind === "CONTRATISTA" && (m.role === "ORG_ADMIN" || m.role === "ENCARGADO_DOCUMENTAL"));
+  const employers = ctx.memberships.filter(
+    (m) =>
+      m.kind === "CONTRATISTA" &&
+      (m.role === "ORG_ADMIN" || m.role === "ENCARGADO_DOCUMENTAL"),
+  );
   if (!employers.length) redirect("/trabajadores");
 
   return (
     <div className="mx-auto max-w-lg space-y-6">
-      <Link href="/trabajadores" className="text-sm text-slate-500 hover:underline">
+      <Link
+        href="/trabajadores"
+        className="text-sm text-slate-500 hover:underline"
+      >
         ← Trabajadores
       </Link>
       <div>
         <p className="text-sm text-slate-500">Paso 1 de 3 · Datos básicos</p>
         <h1 className="text-2xl font-semibold">Agregar trabajador</h1>
-        <p className="mt-1 text-sm text-slate-600">Solo pedimos lo necesario. Luego eliges el contrato y verás qué documentos se requieren.</p>
+        <p className="mt-1 text-sm text-slate-600">
+          Solo pedimos lo necesario. Luego eliges el contrato y verás qué
+          documentos se requieren.
+        </p>
       </div>
       <div className="rounded-2xl border border-slate-200 bg-white p-5">
         <ActionForm action={createWorkerAction} submitLabel="Continuar">
           {employers.length === 1 ? (
-            <input type="hidden" name="employerId" value={employers[0].organizationId} />
+            <input
+              type="hidden"
+              name="employerId"
+              value={employers[0].organizationId}
+            />
           ) : (
             <Field label="Empresa empleadora">
               <Select name="employerId" required>
@@ -47,9 +61,16 @@ export default async function NuevoTrabajadorPage() {
             </Field>
           </div>
           <Field label="Cargo">
-            <TextInput name="position" required placeholder="Ej.: Soldador, Operador de grúa" />
+            <TextInput
+              name="position"
+              required
+              placeholder="Ej.: Soldador, Operador de grúa"
+            />
           </Field>
-          <Field label="Tipo de vínculo" hint="Define qué requisitos laborales corresponden.">
+          <Field
+            label="Tipo de vínculo"
+            hint="Define qué requisitos laborales corresponden."
+          >
             <Select name="link" defaultValue="CONTRATO_TRABAJO">
               <option value="CONTRATO_TRABAJO">Contrato de trabajo</option>
               <option value="HONORARIOS">Honorarios</option>

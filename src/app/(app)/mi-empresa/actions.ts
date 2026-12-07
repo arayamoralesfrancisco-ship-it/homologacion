@@ -7,18 +7,32 @@ import { saveCompanyProfile } from "@/server/workers";
 import { parseTri } from "@/components/fields";
 import type { FormState } from "@/components/action-form";
 
-const AGENTS = ["Ruido", "Sílice", "Radiación UV", "TMERT (trastornos musculoesqueléticos)", "Manejo manual de carga", "Otros agentes"];
+const AGENTS = [
+  "Ruido",
+  "Sílice",
+  "Radiación UV",
+  "TMERT (trastornos musculoesqueléticos)",
+  "Manejo manual de carga",
+  "Otros agentes",
+];
 
-export async function saveProfileAction(_: FormState, fd: FormData): Promise<FormState> {
+export async function saveProfileAction(
+  _: FormState,
+  fd: FormData,
+): Promise<FormState> {
   const { ctx } = await requireAccess();
   const dot = String(fd.get("dotacion") ?? "").trim();
   const dotacion = dot === "" ? null : Number.parseInt(dot, 10);
-  if (dotacion !== null && (!Number.isFinite(dotacion) || dotacion < 0 || dotacion > 1_000_000)) {
+  if (
+    dotacion !== null &&
+    (!Number.isFinite(dotacion) || dotacion < 0 || dotacion > 1_000_000)
+  ) {
     return { error: "La dotación debe ser un número de trabajadores." };
   }
   const agentes = String(fd.get("agentes") ?? "");
   const email = String(fd.get("contactEmail") ?? "").trim();
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "El correo de contacto no es válido." };
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return { error: "El correo de contacto no es válido." };
   try {
     await saveCompanyProfile(ctx, String(fd.get("organizationId")), {
       economicActivity: String(fd.get("economicActivity") ?? "").trim() || null,
@@ -31,13 +45,22 @@ export async function saveProfileAction(_: FormState, fd: FormData): Promise<For
       entregaEpp: parseTri(fd.get("epp")),
       usaSustanciasQuimicas: parseTri(fd.get("quimicos")),
       tieneExposiciones: parseTri(fd.get("exposiciones")),
-      agentesRiesgo: agentes === "si" ? fd.getAll("agentesLista").map(String).filter((a) => AGENTS.includes(a)) : [],
+      agentesRiesgo:
+        agentes === "si"
+          ? fd
+              .getAll("agentesLista")
+              .map(String)
+              .filter((a) => AGENTS.includes(a))
+          : [],
       agentesRiesgoDeclarados: agentes === "si" || agentes === "no",
       cargosRequierenLicencias: parseTri(fd.get("licencias")),
       tareasConProcedimiento: parseTri(fd.get("procedimientos")),
     });
   } catch (e) {
-    if (e instanceof AccessDenied) return { error: "Solo el administrador de la empresa puede editar estos datos." };
+    if (e instanceof AccessDenied)
+      return {
+        error: "Solo el administrador de la empresa puede editar estos datos.",
+      };
     throw e;
   }
   revalidatePath("/", "layout");

@@ -672,10 +672,25 @@ model EvidenceReview {
 
   version  EvidenceVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
   mandante Organization    @relation(fields: [mandanteId], references: [id], onDelete: Restrict)
+  response ReviewResponse?
 
   @@index([versionId, mandanteId, createdAt])
   @@index([mandanteId])
   @@map("evidence_reviews")
+}
+
+/// Respuesta de la contratista a una observación (acción correctiva sin subir otro archivo). Una por revisión; no se edita.
+model ReviewResponse {
+  id             String   @id @default(uuid()) @db.Uuid
+  reviewId       String   @unique @map("review_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  authorId       String   @map("author_id") @db.Uuid
+  text           String
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  review EvidenceReview @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+
+  @@map("review_responses")
 }
 
 enum HabilitationScope {

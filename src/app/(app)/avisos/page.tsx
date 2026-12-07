@@ -7,7 +7,10 @@ import { markAllReadAction, preferencesAction } from "./actions";
 
 export default async function AvisosPage() {
   const { ctx } = await requireAccess();
-  const [items, prefs] = await Promise.all([listNotifications(ctx), getPreferences(ctx)]);
+  const [items, prefs] = await Promise.all([
+    listNotifications(ctx),
+    getPreferences(ctx),
+  ]);
   const unread = items.filter((n) => !n.readAt).length;
 
   return (
@@ -16,7 +19,9 @@ export default async function AvisosPage() {
         <h1 className="text-2xl font-semibold">Avisos</h1>
         {unread > 0 && (
           <form action={markAllReadAction}>
-            <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">Marcar todos como leídos</button>
+            <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">
+              Marcar todos como leídos
+            </button>
           </form>
         )}
       </div>
@@ -27,11 +32,18 @@ export default async function AvisosPage() {
         ) : (
           <ul className="divide-y divide-slate-100">
             {items.map((n) => (
-              <li key={n.id} className={`px-5 py-3 text-sm ${n.readAt ? "text-slate-500" : ""}`}>
+              <li
+                key={n.id}
+                className={`px-5 py-3 text-sm ${n.readAt ? "text-slate-500" : ""}`}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <span className={n.readAt ? "" : "font-semibold"}>
                     {!n.readAt && <span className="sr-only">Sin leer: </span>}
-                    {!n.readAt && <span aria-hidden className="mr-1 text-red-600">●</span>}
+                    {!n.readAt && (
+                      <span aria-hidden className="mr-1 text-red-600">
+                        ●
+                      </span>
+                    )}
                     {n.href ? (
                       <Link href={n.href} className="underline">
                         {n.title}
@@ -40,7 +52,9 @@ export default async function AvisosPage() {
                       n.title
                     )}
                   </span>
-                  <span className="text-xs text-slate-400">{formatDate(n.createdAt)}</span>
+                  <span className="text-xs text-slate-400">
+                    {formatDate(n.createdAt)}
+                  </span>
                 </div>
                 {n.body && <p className="mt-1 text-slate-600">{n.body}</p>}
               </li>
@@ -49,13 +63,27 @@ export default async function AvisosPage() {
         )}
       </section>
 
-      <section id="preferencias" className="rounded-2xl border border-slate-200 bg-white p-5">
+      <section
+        id="preferencias"
+        className="rounded-2xl border border-slate-200 bg-white p-5"
+      >
         <h2 className="font-semibold">Qué avisos quieres recibir</h2>
-        <p className="mt-1 text-sm text-slate-500">Por ahora los avisos se muestran solo dentro de la aplicación.</p>
-        <ActionForm action={preferencesAction} submitLabel="Guardar preferencias" className="mt-4 space-y-2">
+        <p className="mt-1 text-sm text-slate-500">
+          Por ahora los avisos se muestran solo dentro de la aplicación.
+        </p>
+        <ActionForm
+          action={preferencesAction}
+          submitLabel="Guardar preferencias"
+          className="mt-4 space-y-2"
+        >
           {prefs.map((p) => (
             <label key={p.kind} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name={p.kind} defaultChecked={p.enabled} className="h-4 w-4" />
+              <input
+                type="checkbox"
+                name={p.kind}
+                defaultChecked={p.enabled}
+                className="h-4 w-4"
+              />
               {p.label}
             </label>
           ))}

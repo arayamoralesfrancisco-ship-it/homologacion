@@ -6,13 +6,22 @@ import { ActionForm } from "@/components/action-form";
 import { LinkForm } from "@/components/link-form";
 import { Field, Select, TextInput } from "@/components/fields";
 import { formatDate, roleLabel } from "@/components/labels";
-import { changeRoleAction, inviteAction, removeMemberAction, resetLinkAction, revokeInvitationAction } from "./actions";
+import {
+  changeRoleAction,
+  inviteAction,
+  removeMemberAction,
+  resetLinkAction,
+  revokeInvitationAction,
+} from "./actions";
 
-export default async function AdministracionPage({ searchParams }: PageProps<"/administracion">) {
+export default async function AdministracionPage({
+  searchParams,
+}: PageProps<"/administracion">) {
   const { ctx } = await requireAccess();
   const adminOrgs = ctx.memberships.filter((m) => m.role === "ORG_ADMIN");
   const orgParam = (await searchParams).org;
-  const orgId = typeof orgParam === "string" ? orgParam : adminOrgs[0]?.organizationId;
+  const orgId =
+    typeof orgParam === "string" ? orgParam : adminOrgs[0]?.organizationId;
   const view = orgId ? await listOrgAdminView(ctx, orgId) : null;
   if (!view) notFound();
   const { org, members, invitations, roles } = view;
@@ -24,14 +33,21 @@ export default async function AdministracionPage({ searchParams }: PageProps<"/a
           <h1 className="text-2xl font-semibold">Administración</h1>
           <p className="text-slate-600">{org.legalName}</p>
         </div>
-        <Link href={`/administracion/auditoria?org=${org.id}`} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <Link
+          href={`/administracion/auditoria?org=${org.id}`}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        >
           Ver registro de auditoría
         </Link>
       </div>
       {adminOrgs.length > 1 && (
         <nav className="flex flex-wrap gap-2 text-sm">
           {adminOrgs.map((m) => (
-            <Link key={m.organizationId} href={`/administracion?org=${m.organizationId}`} className={`rounded-lg px-3 py-1.5 ${m.organizationId === org.id ? "bg-slate-900 text-white" : "border border-slate-300"}`}>
+            <Link
+              key={m.organizationId}
+              href={`/administracion?org=${m.organizationId}`}
+              className={`rounded-lg px-3 py-1.5 ${m.organizationId === org.id ? "bg-slate-900 text-white" : "border border-slate-300"}`}
+            >
               {m.legalName}
             </Link>
           ))}
@@ -48,19 +64,31 @@ export default async function AdministracionPage({ searchParams }: PageProps<"/a
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-medium">
-                    {m.user.name} {!m.user.active && <span className="text-red-700">(desactivada)</span>}
+                    {m.user.name}{" "}
+                    {!m.user.active && (
+                      <span className="text-red-700">(desactivada)</span>
+                    )}
                   </div>
                   <div className="text-slate-500">
-                    {m.user.email} · {roleLabel[m.role]} · último ingreso {formatDate(m.user.lastLoginAt)} ·{" "}
-                    {m.user.mfaEnabledAt ? "con verificación en dos pasos" : "sin verificación en dos pasos"}
+                    {m.user.email} · {roleLabel[m.role]} · último ingreso{" "}
+                    {formatDate(m.user.lastLoginAt)} ·{" "}
+                    {m.user.mfaEnabledAt
+                      ? "con verificación en dos pasos"
+                      : "sin verificación en dos pasos"}
                   </div>
                 </div>
               </div>
               {m.userId !== ctx.userId && (
                 <details>
-                  <summary className="cursor-pointer text-slate-600 underline">Gestionar</summary>
+                  <summary className="cursor-pointer text-slate-600 underline">
+                    Gestionar
+                  </summary>
                   <div className="mt-3 grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-3">
-                    <ActionForm action={changeRoleAction} submitLabel="Cambiar rol" className="space-y-2">
+                    <ActionForm
+                      action={changeRoleAction}
+                      submitLabel="Cambiar rol"
+                      className="space-y-2"
+                    >
                       <input type="hidden" name="membershipId" value={m.id} />
                       <Select name="role" defaultValue={m.role}>
                         {roles.map((r) => (
@@ -70,13 +98,26 @@ export default async function AdministracionPage({ searchParams }: PageProps<"/a
                         ))}
                       </Select>
                     </ActionForm>
-                    <LinkForm action={resetLinkAction} submitLabel="Crear enlace para nueva contraseña" className="space-y-2">
+                    <LinkForm
+                      action={resetLinkAction}
+                      submitLabel="Crear enlace para nueva contraseña"
+                      className="space-y-2"
+                    >
                       <input type="hidden" name="userId" value={m.userId} />
-                      <p className="text-xs text-slate-500">Si olvidó su contraseña.</p>
+                      <p className="text-xs text-slate-500">
+                        Si olvidó su contraseña.
+                      </p>
                     </LinkForm>
-                    <ActionForm action={removeMemberAction} submitLabel="Quitar de la empresa" className="space-y-2">
+                    <ActionForm
+                      action={removeMemberAction}
+                      submitLabel="Quitar de la empresa"
+                      className="space-y-2"
+                    >
                       <input type="hidden" name="membershipId" value={m.id} />
-                      <p className="text-xs text-slate-500">Pierde el acceso a esta empresa. Su historial se conserva.</p>
+                      <p className="text-xs text-slate-500">
+                        Pierde el acceso a esta empresa. Su historial se
+                        conserva.
+                      </p>
                     </ActionForm>
                   </div>
                 </details>
@@ -88,7 +129,11 @@ export default async function AdministracionPage({ searchParams }: PageProps<"/a
 
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="font-semibold">Invitar a una persona</h2>
-        <LinkForm action={inviteAction} submitLabel="Crear invitación" className="grid gap-3 sm:grid-cols-2">
+        <LinkForm
+          action={inviteAction}
+          submitLabel="Crear invitación"
+          className="grid gap-3 sm:grid-cols-2"
+        >
           <input type="hidden" name="organizationId" value={org.id} />
           <Field label="Nombre">
             <TextInput name="name" required />
@@ -108,14 +153,24 @@ export default async function AdministracionPage({ searchParams }: PageProps<"/a
         </LinkForm>
         {invitations.length > 0 && (
           <div>
-            <h3 className="text-sm font-medium text-slate-700">Invitaciones pendientes</h3>
+            <h3 className="text-sm font-medium text-slate-700">
+              Invitaciones pendientes
+            </h3>
             <ul className="mt-2 space-y-2 text-sm">
               {invitations.map((i) => (
-                <li key={i.id} className="flex flex-wrap items-center justify-between gap-2">
+                <li
+                  key={i.id}
+                  className="flex flex-wrap items-center justify-between gap-2"
+                >
                   <span>
-                    {i.name} · {i.email} · {roleLabel[i.role]} · vence {formatDate(i.expiresAt)}
+                    {i.name} · {i.email} · {roleLabel[i.role]} · vence{" "}
+                    {formatDate(i.expiresAt)}
                   </span>
-                  <ActionForm action={revokeInvitationAction} submitLabel="Anular" className="inline">
+                  <ActionForm
+                    action={revokeInvitationAction}
+                    submitLabel="Anular"
+                    className="inline"
+                  >
                     <input type="hidden" name="invitationId" value={i.id} />
                   </ActionForm>
                 </li>

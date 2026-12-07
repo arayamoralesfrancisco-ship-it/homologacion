@@ -4,7 +4,9 @@ import { requireAccess } from "@/server/auth/current";
 import { getContract } from "@/server/access";
 import { contractStatusLabel, formatDate } from "@/components/labels";
 
-export default async function ContratoPage({ params }: PageProps<"/contratos/[id]">) {
+export default async function ContratoPage({
+  params,
+}: PageProps<"/contratos/[id]">) {
   const { id } = await params;
   const { ctx } = await requireAccess();
   const contract = await getContract(ctx, id);
@@ -12,7 +14,10 @@ export default async function ContratoPage({ params }: PageProps<"/contratos/[id
 
   return (
     <div className="space-y-6">
-      <Link href="/contratos" className="text-sm text-slate-500 hover:underline">
+      <Link
+        href="/contratos"
+        className="text-sm text-slate-500 hover:underline"
+      >
         ← Mis contratos
       </Link>
       <div>
@@ -23,18 +28,26 @@ export default async function ContratoPage({ params }: PageProps<"/contratos/[id
         <Item label="Mandante" value={contract.mandante.legalName} />
         <Item label="Contratista" value={contract.contratista.legalName} />
         <Item label="Estado" value={contractStatusLabel[contract.status]} />
-        <Item label="Vigencia" value={`${formatDate(contract.startDate)} – ${formatDate(contract.endDate)}`} />
+        <Item
+          label="Vigencia"
+          value={`${formatDate(contract.startDate)} – ${formatDate(contract.endDate)}`}
+        />
       </dl>
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="font-semibold">Faenas</h2>
         {contract.sites.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-600">Este contrato aún no tiene faenas asociadas.</p>
+          <p className="mt-1 text-sm text-slate-600">
+            Este contrato aún no tiene faenas asociadas.
+          </p>
         ) : (
           <ul className="mt-2 space-y-1 text-sm">
             {contract.sites.map(({ site }) => (
               <li key={site.id}>
                 {site.name}
-                <span className="text-slate-500"> · {[site.commune, site.region].filter(Boolean).join(", ")}</span>
+                <span className="text-slate-500">
+                  {" "}
+                  · {[site.commune, site.region].filter(Boolean).join(", ")}
+                </span>
               </li>
             ))}
           </ul>

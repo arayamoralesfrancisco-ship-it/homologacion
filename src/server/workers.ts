@@ -385,7 +385,7 @@ export async function getChecklist(ctx: AccessContext, checklistId: string) {
                   },
                   reviews: {
                     orderBy: { createdAt: "desc" },
-                    select: { id: true, outcome: true, comment: true, createdAt: true, mandanteId: true, mandante: { select: { legalName: true } } },
+                    select: { id: true, outcome: true, comment: true, createdAt: true, mandanteId: true, mandante: { select: { legalName: true } }, response: { select: { text: true, createdAt: true } } },
                   },
                 },
               },

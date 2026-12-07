@@ -6,7 +6,11 @@ import { AccessDenied } from "@/server/access";
 import { ActionForm } from "@/components/action-form";
 import { Field, Select, TextInput } from "@/components/fields";
 import { kindLabel, relationshipStatusLabel } from "@/components/labels";
-import { createOrgAction, createRelationshipAction, relationshipStatusAction } from "../administracion/actions";
+import {
+  createOrgAction,
+  createRelationshipAction,
+  relationshipStatusAction,
+} from "../administracion/actions";
 import { refundAction } from "../suscripcion/actions";
 import { db } from "@/server/db";
 import { DemoBanner } from "@/components/demo-banner";
@@ -24,17 +28,32 @@ export default async function PlataformaPage() {
   const payments = await db.paymentTransaction.findMany({
     orderBy: { createdAt: "desc" },
     take: 50,
-    include: { subscription: { include: { payer: { select: { legalName: true } }, subscriber: { select: { legalName: true } } } } },
+    include: {
+      subscription: {
+        include: {
+          payer: { select: { legalName: true } },
+          subscriber: { select: { legalName: true } },
+        },
+      },
+    },
   });
-  const events = await db.paymentEvent.findMany({ orderBy: { receivedAt: "desc" }, take: 20 });
+  const events = await db.paymentEvent.findMany({
+    orderBy: { receivedAt: "desc" },
+    take: 20,
+  });
   const mandantes = data.orgs.filter((o) => o.kind === "MANDANTE");
   const contratistas = data.orgs.filter((o) => o.kind === "CONTRATISTA");
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Administración de la plataforma</h1>
-        <Link href="/administracion/auditoria" className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <h1 className="text-2xl font-semibold">
+          Administración de la plataforma
+        </h1>
+        <Link
+          href="/administracion/auditoria"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        >
           Auditoría de toda la plataforma
         </Link>
       </div>
@@ -45,21 +64,32 @@ export default async function PlataformaPage() {
         </header>
         <ul className="divide-y divide-slate-100">
           {data.orgs.map((o) => (
-            <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+            <li
+              key={o.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"
+            >
               <span>
                 <span className="font-medium">{o.legalName}</span>
                 <span className="text-slate-500">
                   {" "}
-                  · RUT {o.rut} · {kindLabel[o.kind]} · {o._count.members} personas
+                  · RUT {o.rut} · {kindLabel[o.kind]} · {o._count.members}{" "}
+                  personas
                 </span>
               </span>
-              <Link href={`/administracion?org=${o.id}`} className="text-blue-700 underline">
+              <Link
+                href={`/administracion?org=${o.id}`}
+                className="text-blue-700 underline"
+              >
                 Personas e invitaciones
               </Link>
             </li>
           ))}
         </ul>
-        <ActionForm action={createOrgAction} submitLabel="Crear empresa" className="grid gap-3 border-t border-slate-200 p-5 sm:grid-cols-3">
+        <ActionForm
+          action={createOrgAction}
+          submitLabel="Crear empresa"
+          className="grid gap-3 border-t border-slate-200 p-5 sm:grid-cols-3"
+        >
           <Field label="Tipo">
             <Select name="kind" required defaultValue="CONTRATISTA">
               <option value="MANDANTE">Mandante</option>
@@ -77,15 +107,25 @@ export default async function PlataformaPage() {
 
       <section className="rounded-2xl border border-slate-200 bg-white">
         <header className="border-b border-slate-200 px-5 py-3">
-          <h2 className="font-semibold">Vínculos mandante–contratista · {data.relationships.length}</h2>
+          <h2 className="font-semibold">
+            Vínculos mandante–contratista · {data.relationships.length}
+          </h2>
         </header>
         <ul className="divide-y divide-slate-100">
           {data.relationships.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+            <li
+              key={r.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"
+            >
               <span>
-                {r.mandante.legalName} → {r.contratista.legalName} · <strong>{relationshipStatusLabel[r.status]}</strong>
+                {r.mandante.legalName} → {r.contratista.legalName} ·{" "}
+                <strong>{relationshipStatusLabel[r.status]}</strong>
               </span>
-              <ActionForm action={relationshipStatusAction} submitLabel="Cambiar" className="flex items-center gap-2">
+              <ActionForm
+                action={relationshipStatusAction}
+                submitLabel="Cambiar"
+                className="flex items-center gap-2"
+              >
                 <input type="hidden" name="relationshipId" value={r.id} />
                 <Select name="status" defaultValue={r.status}>
                   <option value="ACTIVA">Activa</option>
@@ -96,7 +136,11 @@ export default async function PlataformaPage() {
             </li>
           ))}
         </ul>
-        <ActionForm action={createRelationshipAction} submitLabel="Vincular" className="grid gap-3 border-t border-slate-200 p-5 sm:grid-cols-2">
+        <ActionForm
+          action={createRelationshipAction}
+          submitLabel="Vincular"
+          className="grid gap-3 border-t border-slate-200 p-5 sm:grid-cols-2"
+        >
           <Field label="Mandante">
             <Select name="mandanteId" required defaultValue="">
               <option value="" disabled>
@@ -129,12 +173,22 @@ export default async function PlataformaPage() {
         <DemoBanner />
         <ul className="divide-y divide-slate-100 text-sm">
           {payments.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <li
+              key={t.id}
+              className="flex flex-wrap items-center justify-between gap-2 py-2"
+            >
               <span>
-                {formatDate(t.createdAt)} · ${t.amountClp.toLocaleString("es-CL")} · {t.status} · paga {t.subscription.payer.legalName} → {t.subscription.subscriber.legalName}
+                {formatDate(t.createdAt)} · $
+                {t.amountClp.toLocaleString("es-CL")} · {t.status} · paga{" "}
+                {t.subscription.payer.legalName} →{" "}
+                {t.subscription.subscriber.legalName}
               </span>
               {t.status === "PAGADO" && (
-                <ActionForm action={refundAction} submitLabel="Reembolsar (demo)" className="flex items-center gap-2">
+                <ActionForm
+                  action={refundAction}
+                  submitLabel="Reembolsar (demo)"
+                  className="flex items-center gap-2"
+                >
                   <input type="hidden" name="txId" value={t.id} />
                 </ActionForm>
               )}
@@ -142,11 +196,14 @@ export default async function PlataformaPage() {
           ))}
         </ul>
         <details className="text-sm">
-          <summary className="cursor-pointer text-slate-600">Últimas notificaciones del proveedor ({events.length})</summary>
+          <summary className="cursor-pointer text-slate-600">
+            Últimas notificaciones del proveedor ({events.length})
+          </summary>
           <ul className="mt-2 space-y-1 text-slate-600">
             {events.map((e) => (
               <li key={e.id}>
-                {formatDate(e.receivedAt)} · {e.type} · firma {e.signatureValid ? "válida" : "INVÁLIDA"} · {e.result}
+                {formatDate(e.receivedAt)} · {e.type} · firma{" "}
+                {e.signatureValid ? "válida" : "INVÁLIDA"} · {e.result}
               </li>
             ))}
           </ul>

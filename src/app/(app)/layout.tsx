@@ -15,7 +15,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             Homologación
           </Link>
           <div className="flex items-center gap-2 text-sm">
-            <Link href="/avisos" className="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-slate-100">
+            <Link
+              href="/avisos"
+              className="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-slate-100"
+            >
               <span aria-hidden>🔔</span> Avisos
               {unread > 0 && (
                 <span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">
@@ -24,12 +27,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                 </span>
               )}
             </Link>
-            <Link href="/cuenta" className="rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-100">
+            <Link
+              href="/cuenta"
+              className="rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-100"
+            >
               <span className="hidden sm:inline">{user.name}</span>
               <span className="sm:hidden">Mi cuenta</span>
             </Link>
             <form action={logoutAction}>
-              <button className="rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-100">Salir</button>
+              <button className="rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-100">
+                Salir
+              </button>
             </form>
           </div>
         </div>
@@ -48,7 +56,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </div>
         </div>
       )}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+        {children}
+      </main>
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap gap-4 px-4 py-4 text-sm text-slate-500">
           <Link href="/requisitos" className="hover:underline">

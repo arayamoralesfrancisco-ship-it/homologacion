@@ -16,7 +16,11 @@ import {
   setRelationshipStatus,
 } from "@/server/admin";
 import type { FormState } from "@/components/action-form";
-import type { MemberRole, OrganizationKind, RelationshipStatus } from "@/generated/prisma/client";
+import type {
+  MemberRole,
+  OrganizationKind,
+  RelationshipStatus,
+} from "@/generated/prisma/client";
 
 export type LinkState = FormState & { link?: string };
 
@@ -27,18 +31,24 @@ async function origin() {
   return `${proto}://${host}`;
 }
 
-async function run<T extends FormState>(fn: () => Promise<T>): Promise<T | FormState> {
+async function run<T extends FormState>(
+  fn: () => Promise<T>,
+): Promise<T | FormState> {
   try {
     const r = await fn();
     revalidatePath("/", "layout");
     return r;
   } catch (e) {
-    if (e instanceof ValidationError || e instanceof AccessDenied) return { error: e.message };
+    if (e instanceof ValidationError || e instanceof AccessDenied)
+      return { error: e.message };
     throw e;
   }
 }
 
-export async function inviteAction(_: LinkState, fd: FormData): Promise<LinkState> {
+export async function inviteAction(
+  _: LinkState,
+  fd: FormData,
+): Promise<LinkState> {
   const { ctx } = await requireAccess();
   return run(async () => {
     const { token } = await inviteMember(ctx, {
@@ -47,27 +57,46 @@ export async function inviteAction(_: LinkState, fd: FormData): Promise<LinkStat
       name: String(fd.get("name") ?? ""),
       role: String(fd.get("role")) as MemberRole,
     });
-    return { ok: "Invitación creada. Copia el enlace y envíaselo a la persona; vence en 7 días.", link: `${await origin()}/invitacion/${token}` };
+    return {
+      ok: "Invitación creada. Copia el enlace y envíaselo a la persona; vence en 7 días.",
+      link: `${await origin()}/invitacion/${token}`,
+    };
   });
 }
 
-export async function resetLinkAction(_: LinkState, fd: FormData): Promise<LinkState> {
+export async function resetLinkAction(
+  _: LinkState,
+  fd: FormData,
+): Promise<LinkState> {
   const { ctx } = await requireAccess();
   return run(async () => {
     const { token } = await createPasswordReset(ctx, String(fd.get("userId")));
-    return { ok: "Enlace creado. Envíaselo a la persona por un canal seguro; vence en 1 hora y sirve una vez.", link: `${await origin()}/restablecer/${token}` };
+    return {
+      ok: "Enlace creado. Envíaselo a la persona por un canal seguro; vence en 1 hora y sirve una vez.",
+      link: `${await origin()}/restablecer/${token}`,
+    };
   });
 }
 
-export async function changeRoleAction(_: FormState, fd: FormData): Promise<FormState> {
+export async function changeRoleAction(
+  _: FormState,
+  fd: FormData,
+): Promise<FormState> {
   const { ctx } = await requireAccess();
   return run(async () => {
-    await changeRole(ctx, String(fd.get("membershipId")), String(fd.get("role")) as MemberRole);
+    await changeRole(
+      ctx,
+      String(fd.get("membershipId")),
+      String(fd.get("role")) as MemberRole,
+    );
     return { ok: "Rol actualizado." };
   });
 }
 
-export async function removeMemberAction(_: FormState, fd: FormData): Promise<FormState> {
+export async function removeMemberAction(
+  _: FormState,
+  fd: FormData,
+): Promise<FormState> {
   const { ctx } = await requireAccess();
   return run(async () => {
     await removeMember(ctx, String(fd.get("membershipId")));
@@ -75,7 +104,10 @@ export async function removeMemberAction(_: FormState, fd: FormData): Promise<Fo
   });
 }
 
-export async function revokeInvitationAction(_: FormState, fd: FormData): Promise<FormState> {
+export async function revokeInvitationAction(
+  _: FormState,
+  fd: FormData,
+): Promise<FormState> {
   const { ctx } = await requireAccess();
   return run(async () => {
     await revokeInvitation(ctx, String(fd.get("invitationId")));
@@ -83,26 +115,47 @@ export async function revokeInvitationAction(_: FormState, fd: FormData): Promis
   });
 }
 
-export async function createOrgAction(_: FormState, fd: FormData): Promise<FormState> {
+export async function createOrgAction(
+  _: FormState,
+  fd: FormData,
+): Promise<FormState> {
   const { ctx } = await requireAccess();
   return run(async () => {
-    await createOrganization(ctx, { kind: String(fd.get("kind")) as OrganizationKind, legalName: String(fd.get("legalName") ?? ""), rut: String(fd.get("rut") ?? "") });
+    await createOrganization(ctx, {
+      kind: String(fd.get("kind")) as OrganizationKind,
+      legalName: String(fd.get("legalName") ?? ""),
+      rut: String(fd.get("rut") ?? ""),
+    });
     return { ok: "Empresa creada. Ahora invita a su administrador." };
   });
 }
 
-export async function createRelationshipAction(_: FormState, fd: FormData): Promise<FormState> {
+export async function createRelationshipAction(
+  _: FormState,
+  fd: FormData,
+): Promise<FormState> {
   const { ctx } = await requireAccess();
   return run(async () => {
-    await createRelationship(ctx, String(fd.get("mandanteId")), String(fd.get("contratistaId")));
+    await createRelationship(
+      ctx,
+      String(fd.get("mandanteId")),
+      String(fd.get("contratistaId")),
+    );
     return { ok: "Vínculo creado." };
   });
 }
 
-export async function relationshipStatusAction(_: FormState, fd: FormData): Promise<FormState> {
+export async function relationshipStatusAction(
+  _: FormState,
+  fd: FormData,
+): Promise<FormState> {
   const { ctx } = await requireAccess();
   return run(async () => {
-    await setRelationshipStatus(ctx, String(fd.get("relationshipId")), String(fd.get("status")) as RelationshipStatus);
+    await setRelationshipStatus(
+      ctx,
+      String(fd.get("relationshipId")),
+      String(fd.get("status")) as RelationshipStatus,
+    );
     return { ok: "Estado actualizado." };
   });
 }
