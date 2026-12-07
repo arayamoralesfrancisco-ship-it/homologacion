@@ -4,6 +4,7 @@ import { requireAccess } from "@/server/auth/current";
 import { getAssignment, getChecklist } from "@/server/workers";
 import { ChecklistView } from "@/components/checklist-view";
 import { decideAction } from "../../checklist-actions";
+import { retireEvidenceAction, uploadEvidenceAction } from "../../evidence-actions";
 
 export default async function AsignacionPage({ params }: PageProps<"/asignaciones/[id]">) {
   const { id } = await params;
@@ -37,7 +38,11 @@ export default async function AsignacionPage({ params }: PageProps<"/asignacione
             <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-800">Por confirmar: {counts.REVISION}</span>
             <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">No corresponde: {counts.NO_APLICA}</span>
           </div>
-          <ChecklistView items={checklist.items} canDecide={a.canDecide} decideAction={decideAction} />
+          <ChecklistView items={checklist.items} canDecide={a.canDecide} decideAction={decideAction}
+            canUpload={checklist.canUpload}
+            uploadAction={uploadEvidenceAction}
+            retireAction={retireEvidenceAction}
+          />
         </>
       )}
     </div>

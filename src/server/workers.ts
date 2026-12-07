@@ -341,6 +341,13 @@ export async function getChecklist(ctx: AccessContext, checklistId: string) {
       id: checklistId,
       OR: [
         { kind: "LIBRO_EMPRESA", organizationId: { in: ctx.memberships.map((m) => m.organizationId) } },
+        // Una mandante ve el libro de una contratista solo si esta se lo autorizó.
+        {
+          kind: "LIBRO_EMPRESA",
+          organization: {
+            asContratista: { some: { mandanteId: { in: ids(ctx, "MANDANTE") }, sharesCompanyBook: true, status: "ACTIVA" } },
+          },
+        },
         { kind: "INGRESO_TRABAJADOR", assignment: assignmentScope(ctx) },
       ],
     },
@@ -360,13 +367,25 @@ export async function getChecklist(ctx: AccessContext, checklistId: string) {
             },
           },
           decisions: { orderBy: { createdAt: "desc" }, take: 1 },
+          evidence: {
+            select: {
+              id: true,
+              versions: {
+                where: { status: { not: "RETIRADA" } },
+                orderBy: { version: "desc" },
+                select: { id: true, version: true, status: true, fileName: true, sizeBytes: true, issuedAt: true, expiresAt: true, createdAt: true },
+              },
+            },
+          },
         },
       },
     },
   });
   if (!c) return null;
+  const mine = ctx.memberships.find((m) => m.organizationId === c.organizationId);
   return {
     ...c,
+    canUpload: !!mine && (WRITE_ROLES as readonly string[]).includes(mine.role),
     items: c.items.map((i) => ({ ...i, applicability: effectiveApplicability(i) })),
   };
 }

@@ -4,6 +4,10 @@ import type { NextConfig } from "next";
 // y de permisos por organización, y preferimos no cachear datos sensibles.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Archivos de hasta 4 MB + margen del formulario.
+    serverActions: { bodySizeLimit: "4.5mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

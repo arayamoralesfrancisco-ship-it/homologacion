@@ -55,6 +55,7 @@ model Organization {
   companyProfile         CompanyProfile?
   workers                Worker[]
   checklists             Checklist[]
+  evidenceDocuments      EvidenceDocument[]
 
   @@map("organizations")
 }
@@ -109,11 +110,14 @@ model Session {
 /// Vínculo entre una mandante y una contratista. Cada vínculo tiene sus propios
 /// contratos, requisitos y evaluaciones (multi-mandante).
 model ContractorRelationship {
-  id            String             @id @default(uuid()) @db.Uuid
-  mandanteId    String             @map("mandante_id") @db.Uuid
-  contratistaId String             @map("contratista_id") @db.Uuid
-  status        RelationshipStatus @default(ACTIVA)
-  createdAt     DateTime           @default(now()) @map("created_at")
+  id                  String             @id @default(uuid()) @db.Uuid
+  mandanteId          String             @map("mandante_id") @db.Uuid
+  contratistaId       String             @map("contratista_id") @db.Uuid
+  status              RelationshipStatus @default(ACTIVA)
+  /// La contratista autoriza a esta mandante a ver su libro de documentos legales.
+  sharesCompanyBook   Boolean            @default(false) @map("shares_company_book")
+  sharesCompanyBookAt DateTime?          @map("shares_company_book_at")
+  createdAt           DateTime           @default(now()) @map("created_at")
 
   mandante    Organization @relation("MandanteSide", fields: [mandanteId], references: [id], onDelete: Restrict)
   contratista Organization @relation("ContratistaSide", fields: [contratistaId], references: [id], onDelete: Restrict)
@@ -546,6 +550,7 @@ model ChecklistItem {
   checklist          Checklist               @relation(fields: [checklistId], references: [id], onDelete: Restrict)
   requirementVersion RequirementVersion      @relation(fields: [requirementVersionId], references: [id], onDelete: Restrict)
   decisions          ApplicabilityDecision[]
+  evidence           EvidenceDocument?
 
   @@unique([checklistId, requirementVersionId])
   @@map("checklist_items")
@@ -566,4 +571,57 @@ model ApplicabilityDecision {
 
   @@index([itemId, createdAt])
   @@map("applicability_decisions")
+}
+
+// ============================================================
+// Entrega 4: documentos de respaldo (evidencias) privados y versionados.
+// ============================================================
+
+enum EvidenceVersionStatus {
+  VIGENTE
+  REEMPLAZADA
+  RETIRADA
+}
+
+/// Documento de respaldo de un ítem de checklist. Cada carga crea una versión nueva.
+model EvidenceDocument {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  checklistItemId String   @unique @map("checklist_item_id") @db.Uuid
+  createdById     String   @map("created_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  organization  Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  checklistItem ChecklistItem     @relation(fields: [checklistItemId], references: [id], onDelete: Restrict)
+  versions      EvidenceVersion[]
+
+  @@index([organizationId])
+  @@map("evidence_documents")
+}
+
+/// Archivo concreto. Contenido inmutable: solo cambia su estado (reemplazada / retirada).
+model EvidenceVersion {
+  id           String                @id @default(uuid()) @db.Uuid
+  documentId   String                @map("document_id") @db.Uuid
+  version      Int
+  status       EvidenceVersionStatus @default(VIGENTE)
+  storageKey   String                @unique @map("storage_key")
+  fileName     String                @map("file_name")
+  mimeType     String                @map("mime_type")
+  sizeBytes    Int                   @map("size_bytes")
+  sha256       String
+  issuedAt     DateTime?             @map("issued_at") @db.Date
+  expiresAt    DateTime?             @map("expires_at") @db.Date
+  note         String?
+  uploadedById String                @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime              @default(now()) @map("created_at")
+  retiredAt    DateTime?             @map("retired_at")
+  retiredById  String?               @map("retired_by_id") @db.Uuid
+  retireReason String?               @map("retire_reason")
+
+  document EvidenceDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@unique([documentId, version])
+  @@index([expiresAt])
+  @@map("evidence_versions")
 }

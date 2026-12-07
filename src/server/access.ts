@@ -77,6 +77,7 @@ export async function listCounterparties(ctx: AccessContext) {
     select: {
       id: true,
       status: true,
+      sharesCompanyBook: true,
       mandanteId: true,
       contratistaId: true,
       mandante: { select: { id: true, legalName: true, rut: true } },
@@ -88,6 +89,7 @@ export async function listCounterparties(ctx: AccessContext) {
     return {
       relationshipId: r.id,
       status: r.status,
+      sharesCompanyBook: r.sharesCompanyBook,
       myOrganizationId: iAmMandante ? r.mandanteId : r.contratistaId,
       role: iAmMandante ? ("CONTRATISTA" as const) : ("MANDANTE" as const),
       organization: iAmMandante ? r.contratista : r.mandante,

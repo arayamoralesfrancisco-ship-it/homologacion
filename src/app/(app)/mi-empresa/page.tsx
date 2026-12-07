@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireAccess } from "@/server/auth/current";
 import { getCompanyProfile } from "@/server/workers";
 import { ProfileForm } from "./profile-form";
+import { ActionForm } from "@/components/action-form";
+import { shareBookAction } from "../evidence-actions";
 import { listCounterparties, listMyOrganizations, listSites } from "@/server/access";
 import { kindLabel, relationshipStatusLabel, roleLabel } from "@/components/labels";
 
@@ -53,12 +55,31 @@ export default async function MiEmpresaPage() {
               ) : (
                 <ul className="mt-2 space-y-1 text-sm">
                   {links.map((l) => (
-                    <li key={l.relationshipId}>
-                      {l.organization.legalName}
-                      <span className="text-slate-500">
-                        {" "}
-                        · RUT {l.organization.rut} · {relationshipStatusLabel[l.status]}
+                    <li key={l.relationshipId} className="flex flex-wrap items-center justify-between gap-2 py-1">
+                      <span>
+                        {l.organization.legalName}
+                        <span className="text-slate-500">
+                          {" "}
+                          · RUT {l.organization.rut} · {relationshipStatusLabel[l.status]}
+                        </span>
                       </span>
+                      {org.kind === "CONTRATISTA" ? (
+                        <span className="flex items-center gap-2 text-slate-500">
+                          {l.sharesCompanyBook ? "Ve tus documentos legales" : "No ve tus documentos legales"}
+                          {role === "ORG_ADMIN" && (
+                            <ActionForm action={shareBookAction} submitLabel={l.sharesCompanyBook ? "Dejar de compartir" : "Autorizar"} className="inline">
+                              <input type="hidden" name="relationshipId" value={l.relationshipId} />
+                              <input type="hidden" name="share" value={l.sharesCompanyBook ? "0" : "1"} />
+                            </ActionForm>
+                          )}
+                        </span>
+                      ) : l.sharesCompanyBook ? (
+                        <Link href={`/mi-empresa/documentos?org=${l.organization.id}`} className="text-blue-700 underline">
+                          Ver documentos legales
+                        </Link>
+                      ) : (
+                        <span className="text-slate-400">Aún no comparte sus documentos</span>
+                      )}
                     </li>
                   ))}
                 </ul>
