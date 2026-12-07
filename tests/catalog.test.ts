@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { getAccessContext, AccessDenied } from "@/server/access";
 import { importCatalog, ImportError, parseWorkbook } from "@/server/catalog/import";
-import { createMandanteRequirement, evaluateChecklist, listMandanteRequirements, listMasterCatalog, retireMandanteRequirement } from "@/server/catalog/service";
+import { createMandanteRequirement, decideCatalogDraft, evaluateChecklist, listCatalogDrafts, listMandanteRequirements, listMasterCatalog, retireMandanteRequirement } from "@/server/catalog/service";
 import { buildScenario } from "./fixtures";
 
 const XLSX = "docs/insumos/Checklist_legal_ingreso_trabajador_y_documentos_legales.xlsx";
@@ -88,6 +88,38 @@ describe("Importación fiel del Excel", () => {
     expect(versions.map((v) => [v.version, v.status])).toEqual([[1, "APROBADA"], [2, "BORRADOR"]]);
     // El catálogo vigente sigue usando la versión aprobada.
     expect((await listMasterCatalog()).find((x) => x.code === "CI-01")!.current.version).toBe(1);
+  });
+
+  it("solo la administración de la plataforma aprueba un borrador; las listas nuevas usan la versión aprobada", async () => {
+    const buf = await modified((wb) => {
+      wb.getWorksheet("Checklist ingreso")!.getCell("C4").value = "Texto modificado";
+    });
+    await importCatalog(buf, "v2.xlsx");
+    const cx = await getAccessContext(s.users.adminX.id);
+    await expect(listCatalogDrafts(cx)).rejects.toBeInstanceOf(AccessDenied);
+    await db.user.update({ where: { id: s.users.adminA.id }, data: { isPlatformAdmin: true } });
+    const pa = await getAccessContext(s.users.adminA.id);
+    const [run] = await listCatalogDrafts(pa);
+    expect(run.versions.map((v) => [v.requirement.code, v.originalText, v.previous?.originalText !== "Texto modificado"])).toEqual([["CI-01", "Texto modificado", true]]);
+    await expect(decideCatalogDraft(pa, { importRunId: run.id, approve: true, note: "corto" })).rejects.toThrow();
+    await expect(decideCatalogDraft(cx, { importRunId: run.id, approve: true, note: "Validado con la fuente oficial" })).rejects.toBeInstanceOf(AccessDenied);
+    await decideCatalogDraft(pa, { importRunId: run.id, approve: true, note: "Validado con la fuente oficial" });
+    expect((await listMasterCatalog()).find((x) => x.code === "CI-01")!.current.version).toBe(2);
+    const r = await evaluateChecklist(cx, "CHECKLIST_INGRESO", {});
+    expect(r.templateVersion).toBe(2);
+    expect(r.items.find((i) => i.code === "CI-01")!.originalText).toBe("Texto modificado");
+    expect(await listCatalogDrafts(pa)).toEqual([]);
+    expect(await db.auditLog.count({ where: { action: "CATALOG_DRAFT_APPROVED" } })).toBe(1);
+  });
+
+  it("descartar un borrador deja el catálogo igual", async () => {
+    await importCatalog(await modified((wb) => { wb.getWorksheet("Checklist ingreso")!.getCell("C4").value = "Otro texto"; }), "v2.xlsx");
+    await db.user.update({ where: { id: s.users.adminA.id }, data: { isPlatformAdmin: true } });
+    const pa = await getAccessContext(s.users.adminA.id);
+    const [run] = await listCatalogDrafts(pa);
+    await decideCatalogDraft(pa, { importRunId: run.id, approve: false, note: "No coincide con la fuente" });
+    expect((await listMasterCatalog()).find((x) => x.code === "CI-01")!.current.version).toBe(1);
+    expect((await evaluateChecklist(await getAccessContext(s.users.adminX.id), "CHECKLIST_INGRESO", {})).templateVersion).toBe(1);
   });
 
   it("si cambian los encabezados, se detiene sin importar", async () => {

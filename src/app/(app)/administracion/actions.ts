@@ -15,6 +15,7 @@ import {
   revokeInvitation,
   setRelationshipStatus,
 } from "@/server/admin";
+import { decideCatalogDraft } from "@/server/catalog/service";
 import type { FormState } from "@/components/action-form";
 import type {
   MemberRole,
@@ -157,5 +158,25 @@ export async function relationshipStatusAction(
       String(fd.get("status")) as RelationshipStatus,
     );
     return { ok: "Estado actualizado." };
+  });
+}
+
+export async function catalogDraftAction(
+  _: FormState,
+  fd: FormData,
+): Promise<FormState> {
+  const { ctx } = await requireAccess();
+  return run(async () => {
+    const approve = fd.get("decision") === "aprobar";
+    const r = await decideCatalogDraft(ctx, {
+      importRunId: String(fd.get("importRunId")),
+      approve,
+      note: String(fd.get("note") ?? ""),
+    });
+    return {
+      ok: approve
+        ? `Cambios aprobados: ${r.requirementVersions} requisitos y ${r.templateVersions} plantillas. Las nuevas asignaciones usarán esta versión.`
+        : "Cambios descartados. El catálogo sigue igual.",
+    };
   });
 }

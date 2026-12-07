@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "../db";
 import { audit } from "../audit";
 import { AccessDenied, type AccessContext, getContract } from "../access";
+import { requirePlatformAdmin } from "../admin";
+import { ValidationError } from "../workers";
 import { evaluateRule, type Evaluation, type Facts, type Parameter, type Rule } from "./engine";
 import type { RequirementLevel } from "@/generated/prisma/client";
 
@@ -305,4 +307,67 @@ export async function retireMandanteRequirement(ctx: AccessContext, requirementI
     await audit({ action: "MANDANTE_REQUIREMENT_RETIRED", actorUserId: ctx.userId, organizationId: req.ownerOrganizationId, entityType: "requirement", entityId: requirementId });
   }
   return count > 0;
+}
+
+// ---------- Cambios normativos: borradores del catálogo maestro ----------
+
+/** Importaciones con versiones en borrador, con el texto anterior y el nuevo de cada requisito (solo administración de la plataforma). */
+export async function listCatalogDrafts(ctx: AccessContext) {
+  await requirePlatformAdmin(ctx);
+  const runs = await db.importRun.findMany({
+    where: { OR: [{ versions: { some: { status: "BORRADOR" } } }, { templateVersions: { some: { status: "BORRADOR" } } }] },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      fileName: true,
+      sha256: true,
+      createdAt: true,
+      versions: {
+        where: { status: "BORRADOR" },
+        orderBy: { requirement: { code: "asc" } },
+        select: { id: true, version: true, originalText: true, expectedEvidence: true, legalReference: true, requirementId: true, requirement: { select: { code: true } } },
+      },
+    },
+  });
+  const prevs = await db.requirementVersion.findMany({
+    where: { requirementId: { in: runs.flatMap((r) => r.versions.map((v) => v.requirementId)) }, status: "APROBADA", validTo: null },
+    select: { requirementId: true, originalText: true, expectedEvidence: true, legalReference: true },
+  });
+  const prevBy = new Map(prevs.map((p) => [p.requirementId, p]));
+  return runs.map((r) => ({ ...r, versions: r.versions.map((v) => ({ ...v, previous: prevBy.get(v.requirementId) ?? null })) }));
+}
+
+/** Aprueba (o descarta) todos los borradores de una importación. Al aprobar, las versiones anteriores dejan de estar vigentes desde hoy; los checklists ya creados conservan la versión con que se evaluaron. */
+export async function decideCatalogDraft(ctx: AccessContext, input: { importRunId: string; approve: boolean; note: string }) {
+  await requirePlatformAdmin(ctx);
+  const note = input.note.trim();
+  if (note.length < 10) throw new ValidationError("Explica la decisión (por ejemplo, quién validó el cambio y con qué fuente).");
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  const result = await db.$transaction(async (tx) => {
+    const drafts = await tx.requirementVersion.findMany({ where: { importRunId: input.importRunId, status: "BORRADOR" }, select: { id: true, requirementId: true } });
+    const templates = await tx.templateVersion.findMany({ where: { importRunId: input.importRunId, status: "BORRADOR" }, select: { id: true } });
+    if (!drafts.length && !templates.length) throw new ValidationError("Esta importación no tiene cambios pendientes.");
+    if (input.approve) {
+      await tx.requirementVersion.updateMany({
+        where: { requirementId: { in: drafts.map((d) => d.requirementId) }, status: "APROBADA", validTo: null },
+        data: { validTo: today },
+      });
+      await tx.requirementVersion.updateMany({ where: { id: { in: drafts.map((d) => d.id) } }, data: { status: "APROBADA", validFrom: today } });
+      await tx.templateVersion.updateMany({ where: { id: { in: templates.map((t) => t.id) } }, data: { status: "APROBADA" } });
+    } else {
+      await tx.requirementVersion.updateMany({ where: { id: { in: drafts.map((d) => d.id) } }, data: { status: "RETIRADA" } });
+      await tx.templateVersion.updateMany({ where: { id: { in: templates.map((t) => t.id) } }, data: { status: "RETIRADA" } });
+    }
+    await tx.auditLog.create({
+      data: {
+        action: input.approve ? "CATALOG_DRAFT_APPROVED" : "CATALOG_DRAFT_REJECTED",
+        actorUserId: ctx.userId,
+        entityType: "import_run",
+        entityId: input.importRunId,
+        metadata: { note, requirementVersions: drafts.length, templateVersions: templates.length },
+      },
+    });
+    return { requirementVersions: drafts.length, templateVersions: templates.length };
+  });
+  return result;
 }
