@@ -2,11 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { AccessDenied, getAccessContext } from "@/server/access";
 import { ValidationError } from "@/server/workers";
-import { base32Encode, currentStep, totp, verifyTotp } from "@/server/auth/totp";
 import { decrypt, encrypt } from "@/server/crypto";
 import { passwordProblem } from "@/server/auth/password";
 import { login } from "@/server/auth/login";
-import { completeLoginChallenge, confirmMfaEnrollment, startMfaEnrollment } from "@/server/auth/mfa";
 import { createSession, validateSession } from "@/server/auth/session";
 import {
   acceptInvitation,
@@ -28,26 +26,6 @@ const NEW_PW = "una frase larga y segura 2026";
 
 beforeEach(async () => {
   s = await buildScenario();
-});
-
-describe("Códigos de verificación (TOTP)", () => {
-  it("coincide con los vectores de prueba del estándar RFC 6238", () => {
-    const secret = base32Encode(Buffer.from("12345678901234567890"));
-    expect(totp(secret, Math.floor(59 / 30))).toBe("287082");
-    expect(totp(secret, Math.floor(1111111109 / 30))).toBe("081804");
-    expect(totp(secret, Math.floor(2000000000 / 30))).toBe("279037");
-  });
-
-  it("acepta el intervalo adyacente pero nunca reutiliza uno ya usado", () => {
-    const secret = base32Encode(Buffer.from("12345678901234567890"));
-    const now = 1_700_000_000_000;
-    const step = currentStep(now);
-    expect(verifyTotp(secret, totp(secret, step), null, now)).toBe(step);
-    expect(verifyTotp(secret, totp(secret, step - 1), null, now)).toBe(step - 1);
-    expect(verifyTotp(secret, totp(secret, step - 5), null, now)).toBeNull();
-    expect(verifyTotp(secret, totp(secret, step), step, now)).toBeNull();
-    expect(verifyTotp(secret, "abc", null, now)).toBeNull();
-  });
 });
 
 describe("Cifrado", () => {
@@ -80,51 +58,11 @@ describe("Contraseñas", () => {
   });
 });
 
-describe("Verificación en dos pasos", () => {
-  async function enroll(userId: string) {
-    const { secret } = await startMfaEnrollment(userId);
-    const codes = await confirmMfaEnrollment(userId, totp(secret, currentStep()));
-    return { secret, codes };
-  }
-
-  it("el secreto se guarda cifrado y la activación exige un código válido", async () => {
-    const { secret } = await startMfaEnrollment(s.users.adminA.id);
-    const u = await db.user.findUniqueOrThrow({ where: { id: s.users.adminA.id } });
-    expect(u.mfaSecretEnc).not.toContain(secret);
-    await expect(confirmMfaEnrollment(s.users.adminA.id, "000000")).rejects.toThrow("no es correcto");
-  });
-
-  it("con la verificación activa, la contraseña sola no da acceso", async () => {
-    const { secret } = await enroll(s.users.adminA.id);
-    const r = await login("admin@a.cl", PASSWORD, null);
-    expect(r.ok).toBe(false);
-    if (r.ok || r.reason !== "mfa") throw new Error("se esperaba el paso de verificación");
-    expect(await db.session.count({ where: { userId: s.users.adminA.id } })).toBe(0);
-    expect((await completeLoginChallenge(r.challengeToken, "123456", null)).ok).toBe(false);
-    // El código usado al activar no sirve de nuevo; el del intervalo siguiente sí.
-    const ok = await completeLoginChallenge(r.challengeToken, totp(secret, currentStep() + 1), null);
-    expect(ok.ok).toBe(true);
-    // El desafío se consume.
-    expect((await completeLoginChallenge(r.challengeToken, totp(secret, currentStep() + 1), null)).ok).toBe(false);
-  });
-
-  it("bloquea tras 5 códigos incorrectos", async () => {
-    const { secret } = await enroll(s.users.adminA.id);
-    const r = await login("admin@a.cl", PASSWORD, null);
-    if (r.ok || r.reason !== "mfa") throw new Error();
-    for (let i = 0; i < 5; i++) await completeLoginChallenge(r.challengeToken, "000000", null);
-    const last = await completeLoginChallenge(r.challengeToken, totp(secret, currentStep() + 1), null);
-    expect(last).toEqual({ ok: false, reason: "locked" });
-  });
-
-  it("cada código de recuperación sirve una sola vez", async () => {
-    const { codes } = await enroll(s.users.adminA.id);
-    const r1 = await login("admin@a.cl", PASSWORD, null);
-    if (r1.ok || r1.reason !== "mfa") throw new Error();
-    expect((await completeLoginChallenge(r1.challengeToken, codes[0].toLowerCase(), null)).ok).toBe(true);
-    const r2 = await login("admin@a.cl", PASSWORD, null);
-    if (r2.ok || r2.reason !== "mfa") throw new Error();
-    expect((await completeLoginChallenge(r2.challengeToken, codes[0], null)).ok).toBe(false);
+describe("Ingreso", () => {
+  it("la contraseña correcta basta para entrar, aunque la persona hubiera activado antes la verificación en dos pasos", async () => {
+    await db.user.update({ where: { id: s.users.adminA.id }, data: { mfaEnabledAt: new Date() } });
+    expect((await login("admin@a.cl", PASSWORD, null)).ok).toBe(true);
+    expect((await login("admin@a.cl", "otra cosa", null)).ok).toBe(false);
   });
 });
 

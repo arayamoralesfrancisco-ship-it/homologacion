@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isAdmin, requireAccess } from "@/server/auth/current";
+import { requireAccess } from "@/server/auth/current";
 import { unreadCount } from "@/server/notifications";
 import { logoutAction } from "../login/actions";
 import { Nav } from "./nav";
@@ -45,17 +45,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Nav />
         </div>
       </header>
-      {isAdmin(user, ctx) && !user.mfaEnabledAt && (
-        <div className="bg-amber-50 text-sm text-amber-900">
-          <div className="mx-auto max-w-5xl px-4 py-2">
-            Eres administrador: protege tu cuenta con la{" "}
-            <Link href="/cuenta" className="underline">
-              verificación en dos pasos
-            </Link>
-            .
-          </div>
-        </div>
-      )}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
         {children}
       </main>

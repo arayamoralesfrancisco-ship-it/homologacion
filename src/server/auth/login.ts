@@ -3,14 +3,12 @@ import { db } from "../db";
 import { audit } from "../audit";
 import { DUMMY_HASH, verifyPassword } from "./password";
 import { createSession } from "./session";
-import { createLoginChallenge } from "./mfa";
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCK_WINDOW_MS = 15 * 60 * 1000;
 
 export type LoginResult =
   | { ok: true; token: string; expiresAt: Date }
-  | { ok: false; reason: "mfa"; challengeToken: string; expiresAt: Date }
   | { ok: false; reason: "invalid" | "locked" };
 
 export function normalizeEmail(email: string) {
@@ -40,11 +38,6 @@ export async function login(emailInput: string, password: string, ip: string | n
     return { ok: false, reason: "invalid" };
   }
 
-  if (user.mfaEnabledAt) {
-    const ch = await createLoginChallenge(user.id, now);
-    await audit({ action: "LOGIN_PASSWORD_OK_MFA_PENDING", actorUserId: user.id, entityType: "user", entityId: user.id, ip });
-    return { ok: false, reason: "mfa", challengeToken: ch.token, expiresAt: ch.expiresAt };
-  }
   const { token, expiresAt } = await createSession(user.id, now);
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: now } });
   await audit({ action: "LOGIN_OK", actorUserId: user.id, entityType: "user", entityId: user.id, ip });

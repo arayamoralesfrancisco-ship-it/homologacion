@@ -29,7 +29,6 @@ Guía paso a paso. Los pasos marcados **(dueño)** requieren tu cuenta. Nunca pe
 | `APP_ENCRYPTION_KEY` | Clave aleatoria: `openssl rand -base64 32` |
 | `CRON_SECRET` | Clave aleatoria: `openssl rand -hex 32` |
 | `PAYMENT_WEBHOOK_SECRET` | Clave aleatoria: `openssl rand -hex 32` |
-| `REQUIRE_ADMIN_MFA` | `1` |
 | `S3_ENDPOINT` | Endpoint de Supabase Storage |
 | `S3_REGION` | Región que muestra Supabase |
 | `S3_BUCKET` | `documentos` |
@@ -37,7 +36,7 @@ Guía paso a paso. Los pasos marcados **(dueño)** requieren tu cuenta. Nunca pe
 | `S3_SECRET_ACCESS_KEY` | Secreto de acceso S3 |
 | `AI_PROVIDER` | Vacío (desactivada) o `demo` |
 
-**Importante**: `APP_ENCRYPTION_KEY` no debe cambiar después. Si se pierde, los administradores deben volver a configurar la verificación en dos pasos.
+
 
 ## 4. Preparar la base (automático al publicar)
 
@@ -59,11 +58,10 @@ Las variables de base y almacenamiento están solo en *Production*. Las vistas p
 1. **Deploy** en Vercel.
 2. Prueba de humo:
    1. Ingresar con el administrador de la plataforma.
-   2. Activar la verificación en dos pasos, que se pedirá sola.
-   3. En **Plataforma**, crear una mandante y una contratista, vincularlas, e invitar a sus administradores (copiar el enlace).
-   4. Como contratista, registrar un trabajador de prueba, asignarlo y **subir un PDF**. Si falla con «NotImplemented», definir `S3_CONDITIONAL_PUT=0` y volver a publicar.
-   5. Como mandante, revisar y aprobar ese documento.
-   6. Verificar que `/api/cron/vencimientos` sin clave responde 401. La tarea diaria (10:17 UTC) aparece en **Settings → Cron Jobs**.
+   2. En **Plataforma**, crear una mandante y una contratista, vincularlas, e invitar a sus administradores (copiar el enlace).
+   3. Como contratista, registrar un trabajador de prueba, asignarlo y **subir un PDF**. Si falla con «NotImplemented», definir `S3_CONDITIONAL_PUT=0` y volver a publicar.
+   4. Como mandante, revisar y aprobar ese documento.
+   5. Verificar que `/api/cron/vencimientos` sin clave responde 401. La tarea diaria (10:17 UTC) aparece en **Settings → Cron Jobs**.
 3. Dominio propio (opcional): **Settings → Domains**. Vercel emite el certificado TLS.
 
 ## 6. Operación

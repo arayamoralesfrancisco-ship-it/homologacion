@@ -71,10 +71,7 @@ export default async function AdministracionPage({
                   </div>
                   <div className="text-slate-500">
                     {m.user.email} · {roleLabel[m.role]} · último ingreso{" "}
-                    {formatDate(m.user.lastLoginAt)} ·{" "}
-                    {m.user.mfaEnabledAt
-                      ? "con verificación en dos pasos"
-                      : "sin verificación en dos pasos"}
+                    {formatDate(m.user.lastLoginAt)}
                   </div>
                 </div>
               </div>
