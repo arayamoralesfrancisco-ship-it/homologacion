@@ -1,10 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
 import {
+  anonymizeWorker,
   createAssignment,
   createWorker,
   ValidationError,
@@ -86,4 +88,16 @@ export async function createAssignmentAction(
     throw e;
   }
   redirect(`/asignaciones/${id}`);
+}
+
+export async function anonymizeWorkerAction(_: FormState, fd: FormData): Promise<FormState> {
+  const { ctx } = await requireAccess();
+  try {
+    await anonymizeWorker(ctx, String(fd.get("workerId")), String(fd.get("reason") ?? ""));
+  } catch (e) {
+    if (e instanceof ValidationError || e instanceof AccessDenied) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return { ok: "Datos anonimizados." };
 }

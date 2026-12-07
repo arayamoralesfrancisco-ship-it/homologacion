@@ -1,4 +1,5 @@
 import "server-only";
+import { startOfToday } from "@/lib/dates";
 import { db } from "./db";
 import { audit } from "./audit";
 import { AccessDenied, type AccessContext, getContract } from "./access";
@@ -99,7 +100,11 @@ export async function getWorker(ctx: AccessContext, workerId: string) {
     },
   });
   if (!worker) return null;
-  return { ...worker, canEdit: canWriteFor(ctx, worker.employerId) };
+  return {
+    ...worker,
+    canEdit: canWriteFor(ctx, worker.employerId),
+    isEmployerAdmin: ctx.memberships.some((m) => m.organizationId === worker.employerId && m.role === "ORG_ADMIN"),
+  };
 }
 
 export async function getAssignment(ctx: AccessContext, assignmentId: string) {
@@ -488,4 +493,82 @@ export class ValidationError extends Error {
     super(message);
     this.name = "ValidationError";
   }
+}
+
+// ---------- Derechos de las personas sobre sus datos ----------
+
+async function workerForAdmin(ctx: AccessContext, workerId: string) {
+  if (!isUuid(workerId)) throw new AccessDenied();
+  const w = await db.worker.findUnique({ where: { id: workerId }, select: { id: true, employerId: true } });
+  // Responde la empresa empleadora: es quien registró los datos del trabajador.
+  if (!w || !ctx.memberships.some((m) => m.organizationId === w.employerId && m.role === "ORG_ADMIN")) throw new AccessDenied();
+  return w;
+}
+
+/** Todo lo que la plataforma guarda sobre un trabajador, para entregárselo si lo pide. */
+export async function exportWorkerData(ctx: AccessContext, workerId: string) {
+  const w = await workerForAdmin(ctx, workerId);
+  const data = await db.worker.findUnique({
+    where: { id: w.id },
+    select: {
+      rut: true, firstName: true, lastName: true, position: true, link: true, active: true, createdAt: true, updatedAt: true,
+      employer: { select: { legalName: true, rut: true } },
+      assignments: {
+        select: {
+          createdAt: true, status: true, startDate: true, endDate: true, taskDescription: true,
+          contract: { select: { code: true, title: true, mandante: { select: { legalName: true } } } },
+          site: { select: { name: true } },
+          habilitations: { select: { outcome: true, reason: true, createdAt: true } },
+          checklists: {
+            select: {
+              items: {
+                select: {
+                  requirementVersion: { select: { requirement: { select: { code: true } }, originalText: true } },
+                  evidence: {
+                    select: {
+                      versions: {
+                        select: {
+                          version: true, status: true, fileName: true, mimeType: true, sizeBytes: true, sha256: true, issuedAt: true, expiresAt: true, note: true, createdAt: true,
+                          reviews: { select: { outcome: true, comment: true, createdAt: true, response: { select: { text: true, createdAt: true } } } },
+                          aiSuggestions: { select: { fields: true, status: true, createdAt: true } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  await audit({ action: "WORKER_DATA_EXPORTED", actorUserId: ctx.userId, organizationId: w.employerId, entityType: "worker", entityId: w.id });
+  return { generatedAt: new Date().toISOString(), note: "Los archivos se entregan por separado; aquí se listan con su huella sha256 para identificarlos.", worker: data };
+}
+
+/**
+ * Anonimiza los datos de identificación del trabajador (nombre, RUT, cargo) y lo que la IA leyó de sus documentos,
+ * y finaliza sus asignaciones activas.
+ * Los archivos cargados y su historial de revisión se conservan: son inmutables y pueden ser exigidos en auditorías;
+ * su eliminación requiere una revisión aparte.
+ */
+export async function anonymizeWorker(ctx: AccessContext, workerId: string, reason: string) {
+  const w = await workerForAdmin(ctx, workerId);
+  if (reason.trim().length < 10) throw new ValidationError("Explica el motivo (al menos 10 caracteres).");
+  await db.$transaction(async (tx) => {
+    // Una persona anonimizada ya no puede seguir asignada a contratos.
+    const ended = await tx.workerAssignment.updateMany({ where: { workerId: w.id, status: "ACTIVA" }, data: { status: "FINALIZADA", endDate: startOfToday() } });
+    await tx.worker.update({
+      where: { id: w.id },
+      data: { rut: `ANON-${w.id.slice(0, 8)}`, firstName: "Persona", lastName: "anonimizada", position: "—", active: false },
+    });
+    await tx.aiSuggestion.updateMany({
+      where: { version: { document: { checklistItem: { checklist: { assignment: { workerId: w.id } } } } } },
+      data: { fields: [] },
+    });
+    await tx.auditLog.create({
+      data: { action: "WORKER_ANONYMIZED", actorUserId: ctx.userId, organizationId: w.employerId, entityType: "worker", entityId: w.id, metadata: { reason: reason.trim(), assignmentsEnded: ended.count } },
+    });
+  });
 }

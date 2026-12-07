@@ -4,6 +4,9 @@ import { requireAccess } from "@/server/auth/current";
 import { getWorker } from "@/server/workers";
 import { formatRut } from "@/lib/rut";
 import { formatDate } from "@/components/labels";
+import { ActionForm } from "@/components/action-form";
+import { Field, TextInput } from "@/components/fields";
+import { anonymizeWorkerAction } from "../actions";
 
 const linkLabel = {
   CONTRATO_TRABAJO: "Contrato de trabajo",
@@ -78,6 +81,46 @@ export default async function TrabajadorPage({
           </ul>
         )}
       </section>
+      {w.isEmployerAdmin && (
+        <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm">
+          <h2 className="font-semibold">Datos personales del trabajador</h2>
+          <p className="text-slate-600">
+            Si la persona pide saber qué datos suyos guardamos, descárgalos y
+            entrégaselos. Si pide que se eliminen, puedes anonimizar su nombre,
+            RUT y cargo. Los documentos cargados y su historial de revisión se
+            conservan, porque pueden ser exigidos en fiscalizaciones; su
+            eliminación requiere una revisión aparte.
+          </p>
+          <a
+            href={`/api/trabajadores/${w.id}/datos`}
+            className="inline-block rounded-lg border border-slate-300 px-3 py-2"
+          >
+            Descargar sus datos (JSON)
+          </a>
+          {w.active && (
+            <details className="rounded-lg border border-red-200 p-3">
+              <summary className="cursor-pointer font-medium text-red-800">
+                Anonimizar a esta persona
+              </summary>
+              <ActionForm
+                action={anonymizeWorkerAction}
+                submitLabel="Anonimizar (no se puede deshacer)"
+                className="mt-3 space-y-3"
+              >
+                <input type="hidden" name="workerId" value={w.id} />
+                <p className="text-slate-600">
+                  Se reemplazan su nombre, RUT y cargo, se borra lo que la IA
+                  leyó de sus documentos y se finalizan sus asignaciones
+                  activas.
+                </p>
+                <Field label="Motivo (por ejemplo, la solicitud recibida y su fecha)">
+                  <TextInput name="reason" required minLength={10} />
+                </Field>
+              </ActionForm>
+            </details>
+          )}
+        </section>
+      )}
     </div>
   );
 }
