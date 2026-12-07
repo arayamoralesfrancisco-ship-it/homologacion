@@ -39,29 +39,18 @@ Guía paso a paso. Los pasos marcados **(dueño)** requieren tu cuenta. Nunca pe
 
 **Importante**: `APP_ENCRYPTION_KEY` no debe cambiar después. Si se pierde, los administradores deben volver a configurar la verificación en dos pasos.
 
-## 4. Preparar la base (con tu aprobación explícita)
+## 4. Preparar la base (automático al publicar)
 
-Estos comandos se ejecutan una sola vez desde un equipo con las variables de producción cargadas:
-- en un archivo `.env` local que no se sube al repositorio; o
-- con `vercel env pull`.
+Vercel ejecuta `npm run vercel-build` en cada publicación:
 
-1. Crear las tablas. Es aditivo y no borra nada:
+1. `prisma migrate deploy`: crea o actualiza las tablas. Las migraciones son aditivas.
+   - Una de ellas cierra la API de datos de Supabase: activa RLS y quita los permisos a `anon` y `authenticated`. La aplicación entra como dueña de las tablas.
+2. `npm run catalog:import`: carga el catálogo del Excel. Si el archivo no cambió, no hace nada.
+3. Solo si existe `ADMIN_EMAIL`, `npm run admin:create`: crea el administrador de la plataforma.
+   - Para la primera publicación, carga en Vercel `ADMIN_EMAIL`, `ADMIN_NAME` y `ADMIN_PASSWORD` (12 caracteres o más).
+   - Después de ingresar la primera vez, **borra `ADMIN_PASSWORD`** de Vercel.
 
-   ```bash
-   npm run db:migrate
-   ```
-
-2. Importar el catálogo desde el Excel del cliente:
-
-   ```bash
-   npm run catalog:import
-   ```
-
-3. Crear el administrador de la plataforma (la contraseña debe tener 12 caracteres o más y no se muestra):
-
-   ```bash
-   ADMIN_EMAIL=tu@correo.cl ADMIN_NAME="Tu Nombre" ADMIN_PASSWORD='...' npm run admin:create
-   ```
+Las variables de base y almacenamiento están solo en *Production*. Las vistas previas fallarán al compilar hasta que tengan una base propia; es intencional, para que nunca usen la base de producción.
 
 > El seed de demostración (`npm run db:seed`) está **bloqueado en producción** a propósito: no se cargan datos ficticios.
 

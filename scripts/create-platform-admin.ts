@@ -13,6 +13,7 @@ async function main() {
   if (!name || name.length < 2) throw new Error("Falta ADMIN_NAME.");
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) {
+    if (existing.isPlatformAdmin) return console.log("La cuenta ya es administradora de la plataforma; no hay cambios.");
     await db.user.update({ where: { id: existing.id }, data: { isPlatformAdmin: true } });
     await db.auditLog.create({ data: { actorUserId: existing.id, action: "PLATFORM_ADMIN_GRANTED", entityType: "User", entityId: existing.id } });
     console.log("La cuenta ya existía: ahora es administradora de la plataforma (su contraseña no cambió).");

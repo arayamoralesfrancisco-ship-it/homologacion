@@ -103,7 +103,7 @@ Ninguno en el código.
 
 ## 5. Estado del catálogo (Excel del cliente)
 
-- Importados **52 requisitos**: 29 de ingreso del trabajador y 23 documentos de empresa, con sus fuentes y notas, sin inventar filas.
+- Importados **52 requisitos**: 23 de ingreso del trabajador y 29 documentos de empresa, con sus fuentes y notas, sin inventar filas.
 - El mapeo de la primera importación lo aprobó el dueño (docs/DISENO_03_CATALOGO.md).
 - Pendiente de validación: los umbrales y referencias del hallazgo A1.
 
