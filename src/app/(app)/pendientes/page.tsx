@@ -44,7 +44,13 @@ export default async function PendientesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Pendientes</h1>
+      <h1 className="text-2xl font-semibold">
+        {o.isContratista && !o.isReviewer
+          ? "Lo que me falta"
+          : o.isReviewer && !o.isContratista
+            ? "Documentos por revisar"
+            : "Pendientes"}
+      </h1>
 
       {o.isContratista && (
         <Section

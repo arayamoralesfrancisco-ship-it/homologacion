@@ -42,7 +42,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </div>
         </div>
         <div className="mx-auto max-w-5xl px-4 pb-3">
-          <Nav />
+          <Nav
+            contratista={ctx.memberships.some((m) => m.kind === "CONTRATISTA")}
+            mandante={ctx.memberships.some((m) => m.kind === "MANDANTE")}
+          />
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
@@ -50,23 +53,20 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </main>
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap gap-4 px-4 py-4 text-sm text-slate-500">
-          <Link href="/requisitos" className="hover:underline">
-            Catálogo de requisitos
-          </Link>
-          <Link href="/avisos#preferencias" className="hover:underline">
-            Preferencias de avisos
+          {ctx.memberships.some((m) => m.kind === "MANDANTE") && (
+            <Link href="/requisitos" className="hover:underline">
+              Requisitos que pido
+            </Link>
+          )}
+          <Link href="/informes" className="hover:underline">
+            Descargar informes
           </Link>
           <Link href="/cuenta" className="hover:underline">
-            Mi cuenta y seguridad
+            Mi cuenta
           </Link>
           {ctx.memberships.some((m) => m.role === "ORG_ADMIN") && (
             <Link href="/administracion" className="hover:underline">
-              Administración
-            </Link>
-          )}
-          {ctx.memberships.some((m) => m.role === "ORG_ADMIN") && (
-            <Link href="/suscripcion" className="hover:underline">
-              Suscripción y pagos
+              Usuarios de mi empresa
             </Link>
           )}
           <Link href="/terminos" className="hover:underline">

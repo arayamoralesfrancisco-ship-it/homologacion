@@ -33,33 +33,33 @@ export default async function InicioPage() {
     });
     tasks.push({
       n: o.listasParaHabilitar.length,
-      label: "trabajadores listos para habilitar",
+      label: "trabajadores con todo aprobado, esperando tu autorización",
       href: "/pendientes#habilitar",
       tone: "sky",
     });
   }
   tasks.push({
     n: o.requierenRevision.length,
-    label: "habilitaciones que requieren revisión",
+    label: "trabajadores autorizados que debes volver a revisar",
     href: "/pendientes#requieren-revision",
     tone: "amber",
   });
   if (o.isContratista) {
     tasks.push({
       n: o.observations.length,
-      label: "documentos para corregir",
+      label: "documentos que te pidieron corregir",
       href: "/pendientes#corregir",
       tone: "red",
     });
     tasks.push({
       n: o.documentosFaltantes,
-      label: "documentos por cargar",
+      label: "documentos por subir",
       href: "/pendientes#faltantes",
       tone: "amber",
     });
     tasks.push({
       n: o.porConfirmar,
-      label: "requisitos por confirmar si corresponden",
+      label: "documentos donde debes indicar si te corresponden",
       href: "/pendientes#faltantes",
       tone: "amber",
     });
@@ -98,7 +98,7 @@ export default async function InicioPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Qué hacer ahora</h2>
+        <h2 className="text-lg font-semibold">Lo que tienes que hacer</h2>
         {todo.length === 0 ? (
           <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
             <span aria-hidden>✓ </span>Todo al día. No tienes tareas pendientes.
@@ -121,56 +121,49 @@ export default async function InicioPage() {
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
-        <h2 className="font-semibold">Al día</h2>
+        <h2 className="font-semibold">Resumen</h2>
         <p className="mt-1 text-slate-700">
           {o.asignacionesActivas === 0 ? (
-            "Aún no hay trabajadores asignados a contratos."
+            o.isContratista ? (
+              "Todavía no tienes trabajadores asignados a un contrato."
+            ) : (
+              "Tus contratistas todavía no tienen trabajadores asignados."
+            )
           ) : (
             <>
               <strong>{o.habilitados}</strong> de{" "}
-              <strong>{o.asignacionesActivas}</strong> asignaciones activas de
-              trabajadores están habilitadas.
+              <strong>{o.asignacionesActivas}</strong> trabajadores ya están
+              autorizados para entrar a faena.
             </>
           )}
         </p>
-        <p className="mt-1 text-xs text-slate-400">
-          Cuenta cada trabajador una vez por contrato o faena donde está
-          asignado.
-        </p>
       </section>
 
-      <section>
-        <h2 className="mb-3 text-lg font-semibold">Accesos directos</h2>
-        <div className="flex flex-wrap gap-2 text-sm">
-          {o.isContratista && (
-            <Link
-              href="/trabajadores/nuevo"
-              className="rounded-lg bg-slate-900 px-3 py-2 text-white"
-            >
-              Registrar trabajador
-            </Link>
-          )}
-          {o.isContratista && (
+      <section className="flex flex-wrap gap-2 text-sm">
+        {o.isContratista && (
+          <>
             <Link
               href="/mi-empresa/documentos"
-              className="rounded-lg border border-slate-300 px-3 py-2"
+              className="rounded-lg bg-slate-900 px-4 py-2.5 text-white"
             >
-              Documentos legales de mi empresa
+              Subir documentos de la empresa
             </Link>
-          )}
+            <Link
+              href="/trabajadores/nuevo"
+              className="rounded-lg border border-slate-300 px-4 py-2.5"
+            >
+              Agregar un trabajador
+            </Link>
+          </>
+        )}
+        {o.isReviewer && (
           <Link
-            href="/contratos"
-            className="rounded-lg border border-slate-300 px-3 py-2"
+            href="/pendientes"
+            className="rounded-lg bg-slate-900 px-4 py-2.5 text-white"
           >
-            Mis contratos
+            Revisar documentos
           </Link>
-          <Link
-            href="/informes"
-            className="rounded-lg border border-slate-300 px-3 py-2"
-          >
-            Descargar informes
-          </Link>
-        </div>
+        )}
       </section>
     </div>
   );
