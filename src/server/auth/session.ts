@@ -5,7 +5,7 @@ import { db } from "../db";
 export const SESSION_COOKIE = "hs_session";
 export const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 horas
 
-function hashToken(token: string) {
+export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -22,7 +22,7 @@ export async function validateSession(token: string | undefined, now = new Date(
   if (!token) return null;
   const session = await db.session.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { id: true, name: true, email: true, active: true, isPlatformAdmin: true } } },
+    include: { user: { select: { id: true, name: true, email: true, active: true, isPlatformAdmin: true, mfaEnabledAt: true } } },
   });
   if (!session) return null;
   if (session.expiresAt <= now || !session.user.active) {

@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { requireAccess } from "@/server/auth/current";
+import { isAdmin, requireAccess } from "@/server/auth/current";
 import { unreadCount } from "@/server/notifications";
 import { logoutAction } from "../login/actions";
 import { Nav } from "./nav";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { user } = await requireAccess();
+  const { user, ctx } = await requireAccess();
   const unread = await unreadCount(user.id);
   return (
     <div className="flex min-h-dvh flex-col">
@@ -24,7 +24,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                 </span>
               )}
             </Link>
-            <span className="hidden text-slate-600 sm:inline">{user.name}</span>
+            <Link href="/cuenta" className="rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-100">
+              <span className="hidden sm:inline">{user.name}</span>
+              <span className="sm:hidden">Mi cuenta</span>
+            </Link>
             <form action={logoutAction}>
               <button className="rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-100">Salir</button>
             </form>
@@ -34,6 +37,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Nav />
         </div>
       </header>
+      {isAdmin(user, ctx) && !user.mfaEnabledAt && (
+        <div className="bg-amber-50 text-sm text-amber-900">
+          <div className="mx-auto max-w-5xl px-4 py-2">
+            Eres administrador: protege tu cuenta con la{" "}
+            <Link href="/cuenta" className="underline">
+              verificación en dos pasos
+            </Link>
+            .
+          </div>
+        </div>
+      )}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap gap-4 px-4 py-4 text-sm text-slate-500">
@@ -43,6 +57,19 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/avisos#preferencias" className="hover:underline">
             Preferencias de avisos
           </Link>
+          <Link href="/cuenta" className="hover:underline">
+            Mi cuenta y seguridad
+          </Link>
+          {ctx.memberships.some((m) => m.role === "ORG_ADMIN") && (
+            <Link href="/administracion" className="hover:underline">
+              Administración
+            </Link>
+          )}
+          {user.isPlatformAdmin && (
+            <Link href="/plataforma" className="hover:underline">
+              Plataforma
+            </Link>
+          )}
         </div>
       </footer>
     </div>

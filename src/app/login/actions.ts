@@ -4,11 +4,12 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { login } from "@/server/auth/login";
+import { completeLoginChallenge } from "@/server/auth/mfa";
 import { SESSION_COOKIE, revokeSession } from "@/server/auth/session";
 import { audit } from "@/server/audit";
 import { getCurrentUser } from "@/server/auth/current";
 
-export type LoginState = { error?: string; email?: string };
+export type LoginState = { error?: string; email?: string; expired?: boolean };
 
 const schema = z.object({
   email: z.string().trim().email().max(254),
@@ -24,6 +25,16 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   const result = await login(parsed.data.email, parsed.data.password, ip);
 
+  if (!result.ok && result.reason === "mfa") {
+    (await cookies()).set(MFA_COOKIE, result.challengeToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/login",
+      expires: result.expiresAt,
+    });
+    redirect("/login/verificacion");
+  }
   if (!result.ok) {
     return {
       error:
@@ -34,13 +45,34 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     };
   }
 
-  (await cookies()).set(SESSION_COOKIE, result.token, {
+  await setSessionCookie(result.token, result.expiresAt);
+  redirect("/");
+}
+
+const MFA_COOKIE = "hs_mfa";
+
+async function setSessionCookie(token: string, expiresAt: Date) {
+  (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    expires: result.expiresAt,
+    expires: expiresAt,
   });
+}
+
+export async function verifyCodeAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const store = await cookies();
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const result = await completeLoginChallenge(store.get(MFA_COOKIE)?.value, String(formData.get("code") ?? "").slice(0, 20), ip);
+  if (!result.ok) {
+    if (result.reason === "invalid") return { error: "El código no es correcto." };
+    store.delete({ name: MFA_COOKIE, path: "/login" });
+    return { error: result.reason === "locked" ? "Demasiados intentos. Vuelve a ingresar tu contraseña." : "Pasó demasiado tiempo. Vuelve a ingresar tu contraseña.", expired: true };
+  }
+  store.delete({ name: MFA_COOKIE, path: "/login" });
+  await setSessionCookie(result.token, result.expiresAt);
   redirect("/");
 }
 

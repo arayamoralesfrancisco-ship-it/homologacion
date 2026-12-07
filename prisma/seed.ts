@@ -47,6 +47,9 @@ async function main() {
     });
   }
 
+  // Administrador de la plataforma (sin empresa): crea empresas y vínculos.
+  await db.user.create({ data: { email: "plataforma@demo.cl", name: "Admin Plataforma", passwordHash, isPlatformAdmin: true } });
+
   // Montajes trabaja para ambas mandantes; Aseo solo para Minera.
   const relMM = await db.contractorRelationship.create({ data: { mandanteId: minera.id, contratistaId: montajes.id } });
   const relEM = await db.contractorRelationship.create({ data: { mandanteId: energia.id, contratistaId: montajes.id } });
@@ -83,6 +86,7 @@ async function main() {
 
   console.log("Datos de demostración cargados. Cuentas (misma contraseña para todas):");
   for (const u of users) console.log(`  ${u.email}`);
+  console.log("  plataforma@demo.cl (administrador de la plataforma)");
 }
 
 main()
