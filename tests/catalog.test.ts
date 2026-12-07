@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { getAccessContext, AccessDenied } from "@/server/access";
 import { importCatalog, ImportError, parseWorkbook } from "@/server/catalog/import";
-import { createMandanteRequirement, evaluateChecklist, listMasterCatalog } from "@/server/catalog/service";
+import { createMandanteRequirement, evaluateChecklist, listMandanteRequirements, listMasterCatalog, retireMandanteRequirement } from "@/server/catalog/service";
 import { buildScenario } from "./fixtures";
 
 const XLSX = "docs/insumos/Checklist_legal_ingreso_trabajador_y_documentos_legales.xlsx";
@@ -172,6 +172,19 @@ describe("Requisitos propios de una mandante", () => {
     expect(enB.items.some((i) => i.code === "A-ALC-01")).toBe(false);
     expect(sinContrato.items.some((i) => i.code === "A-ALC-01")).toBe(false);
     expect(await db.requirement.count({ where: { ownerOrganizationId: null, code: "A-ALC-01" } })).toBe(0);
+  });
+
+  it("se listan solo para la propia mandante y al retirarlo deja de pedirse", async () => {
+    const ctxA = await getAccessContext(s.users.adminA.id);
+    const req = await createMandanteRequirement(ctxA, { mandanteId: s.orgs.mandanteA.id, code: "A-RET", level: "ASIGNACION", text: "Requisito a retirar" });
+    expect((await listMandanteRequirements(ctxA))[0].requirements.map((r) => r.code)).toContain("A-RET");
+    expect(await listMandanteRequirements(await getAccessContext(s.users.adminX.id))).toEqual([]);
+    await expect(retireMandanteRequirement(await getAccessContext(s.users.adminX.id), req.id)).rejects.toBeInstanceOf(AccessDenied);
+    expect(await retireMandanteRequirement(ctxA, req.id)).toBe(true);
+    expect((await listMandanteRequirements(ctxA))[0].requirements.map((r) => r.code)).not.toContain("A-RET");
+    const ev = await evaluateChecklist(await getAccessContext(s.users.adminX.id), "CHECKLIST_INGRESO", {}, { contractId: s.contracts.contractAX.id });
+    expect(ev.items.some((i) => i.code === "A-RET")).toBe(false);
+    expect(await db.requirementVersion.count({ where: { requirementId: req.id, status: "RETIRADA" } })).toBe(1);
   });
 
   it("un requisito limitado a una faena no aparece en otra faena", async () => {

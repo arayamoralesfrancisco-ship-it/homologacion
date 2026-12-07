@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { requireAccess } from "@/server/auth/current";
-import { listCatalogSources, listMasterCatalog } from "@/server/catalog/service";
+import { listCatalogSources, listMandanteRequirements, listMasterCatalog } from "@/server/catalog/service";
+import { MandanteRequirements } from "./mandante-requirements";
 import { formatDate } from "@/components/labels";
 
 const levelLabel = { EMPRESA: "Empresa", TRABAJADOR: "Trabajador", ASIGNACION: "Asignación", CONTRATO: "Contrato", FAENA: "Faena" } as const;
 
 export default async function RequisitosPage() {
-  await requireAccess();
-  const [catalog, { sources, notes, lastImport }] = await Promise.all([listMasterCatalog(), listCatalogSources()]);
+  const { ctx } = await requireAccess();
+  const [catalog, { sources, notes, lastImport }, own] = await Promise.all([listMasterCatalog(), listCatalogSources(), listMandanteRequirements(ctx)]);
   const groups = [
     { title: "Checklist de ingreso del trabajador", items: catalog.filter((r) => r.code.startsWith("CI-")) },
     { title: "Libro de documentos legales de la empresa", items: catalog.filter((r) => r.code.startsWith("DL-")) },
@@ -26,6 +27,8 @@ export default async function RequisitosPage() {
           Probar las reglas
         </Link>
       </div>
+
+      <MandanteRequirements data={own} />
 
       {catalog.length === 0 && <p className="text-slate-600">Todavía no se ha importado el catálogo.</p>}
 
