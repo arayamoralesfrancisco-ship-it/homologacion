@@ -115,6 +115,7 @@ export function ChecklistView({
                     </div>
                     <OutcomeBadge outcome={i.applicability} />
                   </div>
+                  <ItemHelp item={i} />
                   <p className="text-sm text-slate-500">
                     {i.manualApplicability ? (
                       <>
@@ -162,6 +163,41 @@ export function ChecklistView({
         );
       })}
     </div>
+  );
+}
+
+/** Ayuda en lenguaje simple: para qué sirve, por qué se pide, quién lo pide y cómo entregarlo. Solo usa datos del catálogo; no inventa fundamentos. */
+function ItemHelp({ item: i }: { item: Item }) {
+  const v = i.requirementVersion;
+  const mandante = i.origin === "MANDANTE";
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-slate-600 underline">¿Qué es esto y por qué me lo piden?</summary>
+      <dl className="mt-2 grid gap-x-4 gap-y-2 rounded-xl bg-slate-50 p-4 sm:grid-cols-[10rem_1fr]">
+        <dt className="font-medium text-slate-700">Qué se pide</dt>
+        <dd className="text-slate-600">{v.originalText}</dd>
+        {v.explanatoryText && (
+          <>
+            <dt className="font-medium text-slate-700">Para qué sirve</dt>
+            <dd className="text-slate-600">{v.explanatoryText}</dd>
+          </>
+        )}
+        <dt className="font-medium text-slate-700">Por qué se pide</dt>
+        <dd className="text-slate-600">
+          {mandante ? "Es una exigencia propia de la mandante para trabajar con ella." : "Forma parte del checklist legal base."}
+          {v.legalReference && <> Fundamento indicado: {v.legalReference}.</>} En tu caso: {i.computedExplanation}
+        </dd>
+        <dt className="font-medium text-slate-700">Quién lo pide</dt>
+        <dd className="text-slate-600">
+          {mandante ? "La mandante dueña del contrato." : "Cada mandante con la que trabajas revisa este documento."}
+        </dd>
+        <dt className="font-medium text-slate-700">Cómo acreditarlo</dt>
+        <dd className="text-slate-600">
+          {v.expectedEvidence ? `${v.expectedEvidence}. ` : ""}Sube un archivo PDF, JPG o PNG de hasta 4 MB (sirve una foto tomada con el celular).
+        </dd>
+      </dl>
+      <p className="mt-2 text-xs text-slate-400">Información de apoyo; no reemplaza la asesoría de un abogado o prevencionista.</p>
+    </details>
   );
 }
 
