@@ -51,6 +51,7 @@ model Organization {
   sites                  Site[]
   contractsAsMandante    Contract[]               @relation("ContractMandante")
   contractsAsContratista Contract[]               @relation("ContractContratista")
+  requirements           Requirement[]
 
   @@map("organizations")
 }
@@ -130,8 +131,9 @@ model Site {
   commune    String?
   createdAt  DateTime @default(now()) @map("created_at")
 
-  mandante  Organization   @relation(fields: [mandanteId], references: [id], onDelete: Restrict)
-  contracts ContractSite[]
+  mandante     Organization   @relation(fields: [mandanteId], references: [id], onDelete: Restrict)
+  contracts    ContractSite[]
+  requirements Requirement[]
 
   @@index([mandanteId])
   @@map("sites")
@@ -157,6 +159,7 @@ model Contract {
   mandante     Organization           @relation("ContractMandante", fields: [mandanteId], references: [id], onDelete: Restrict)
   contratista  Organization           @relation("ContractContratista", fields: [contratistaId], references: [id], onDelete: Restrict)
   sites        ContractSite[]
+  requirements Requirement[]
 
   @@unique([mandanteId, code])
   @@index([contratistaId])
@@ -194,4 +197,206 @@ model AuditLog {
   @@index([organizationId, createdAt])
   @@index([action, entityId, createdAt])
   @@map("audit_logs")
+}
+
+// ============================================================
+// Entrega 2: catálogo de requisitos y motor de aplicabilidad.
+// Ver docs/DISENO_03_CATALOGO.md.
+// ============================================================
+
+enum RequirementLevel {
+  EMPRESA
+  TRABAJADOR
+  ASIGNACION
+  CONTRATO
+  FAENA
+}
+
+enum RequirementType {
+  LEGAL
+  CONTRACTUAL
+  INTERNO
+  REFERENCIA_ISO
+}
+
+enum VersionStatus {
+  BORRADOR
+  APROBADA
+  RETIRADA
+}
+
+/// Archivo importado. Guarda su huella y el contenido original de cada fila (trazabilidad).
+model ImportRun {
+  id          String   @id @default(uuid()) @db.Uuid
+  fileName    String   @map("file_name")
+  sha256      String   @unique
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  rawRows     Json     @map("raw_rows")
+  summary     Json
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  versions         RequirementVersion[]
+  sources          RequirementSource[]
+  notes            CatalogNote[]
+  templateVersions TemplateVersion[]
+
+  @@map("import_runs")
+}
+
+/// Fuente oficial citada (hoja «Notas y fuentes»).
+model RequirementSource {
+  id          String    @id @default(uuid()) @db.Uuid
+  title       String
+  url         String    @unique
+  consultedAt DateTime? @map("consulted_at") @db.Date
+  importRunId String?   @map("import_run_id") @db.Uuid
+  sourceSheet String?   @map("source_sheet")
+  sourceRow   Int?      @map("source_row")
+
+  importRun ImportRun? @relation(fields: [importRunId], references: [id], onDelete: Restrict)
+
+  @@map("requirement_sources")
+}
+
+/// Criterios de uso del catálogo (hoja «Notas y fuentes»), tal cual el original.
+model CatalogNote {
+  id          String @id @default(uuid()) @db.Uuid
+  label       String
+  text        String
+  importRunId String @map("import_run_id") @db.Uuid
+  sourceSheet String @map("source_sheet")
+  sourceRow   Int    @map("source_row")
+
+  importRun ImportRun @relation(fields: [importRunId], references: [id], onDelete: Restrict)
+
+  @@unique([importRunId, sourceSheet, sourceRow])
+  @@map("catalog_notes")
+}
+
+/// Requisito estable. Sin dueño = catálogo maestro. Con dueño = requisito propio de una mandante,
+/// limitado opcionalmente a un contrato o faena suyos.
+model Requirement {
+  id                  String            @id @default(uuid()) @db.Uuid
+  code                String
+  level               RequirementLevel
+  types               RequirementType[]
+  category            String
+  ownerOrganizationId String?           @map("owner_organization_id") @db.Uuid
+  scopeContractId     String?           @map("scope_contract_id") @db.Uuid
+  scopeSiteId         String?           @map("scope_site_id") @db.Uuid
+  sourceSheet         String?           @map("source_sheet")
+  sourceRow           Int?              @map("source_row")
+  createdAt           DateTime          @default(now()) @map("created_at")
+
+  owner     Organization?        @relation(fields: [ownerOrganizationId], references: [id], onDelete: Restrict)
+  contract  Contract?            @relation(fields: [scopeContractId], references: [id], onDelete: Restrict)
+  site      Site?                @relation(fields: [scopeSiteId], references: [id], onDelete: Restrict)
+  versions  RequirementVersion[]
+  linksFrom RequirementLink[]    @relation("LinkFrom")
+  linksTo   RequirementLink[]    @relation("LinkTo")
+
+  @@index([ownerOrganizationId])
+  @@map("requirements")
+}
+
+/// Contenido versionado. Una versión APROBADA no se edita: se crea otra.
+model RequirementVersion {
+  id                        String        @id @default(uuid()) @db.Uuid
+  requirementId             String        @map("requirement_id") @db.Uuid
+  version                   Int
+  status                    VersionStatus @default(BORRADOR)
+  /// Texto exacto del original. Nunca se reescribe.
+  originalText              String        @map("original_text")
+  /// Texto en lenguaje simple para el usuario; separado del original.
+  explanatoryText           String?       @map("explanatory_text")
+  expectedEvidence          String?       @map("expected_evidence")
+  legalReference            String?       @map("legal_reference")
+  originalApplicabilityText String?       @map("original_applicability_text")
+  /// Celdas originales de la fila, tal cual.
+  originalRow               Json?         @map("original_row")
+  rule                      Json
+  ruleExplanation           String        @map("rule_explanation")
+  needsProfessionalReview   Boolean       @default(false) @map("needs_professional_review")
+  reviewNote                String?       @map("review_note")
+  criticality               String?
+  validFrom                 DateTime      @default(now()) @map("valid_from") @db.Date
+  validTo                   DateTime?     @map("valid_to") @db.Date
+  importRunId               String?       @map("import_run_id") @db.Uuid
+  createdByUserId           String?       @map("created_by_user_id") @db.Uuid
+  createdAt                 DateTime      @default(now()) @map("created_at")
+
+  requirement   Requirement    @relation(fields: [requirementId], references: [id], onDelete: Restrict)
+  importRun     ImportRun?     @relation(fields: [importRunId], references: [id], onDelete: Restrict)
+  templateItems TemplateItem[]
+
+  @@unique([requirementId, version])
+  @@map("requirement_versions")
+}
+
+/// Relación entre requisitos (p. ej. obligación del trabajador ↔ registro de la empresa).
+model RequirementLink {
+  fromId String @map("from_id") @db.Uuid
+  toId   String @map("to_id") @db.Uuid
+  kind   String
+
+  from Requirement @relation("LinkFrom", fields: [fromId], references: [id], onDelete: Restrict)
+  to   Requirement @relation("LinkTo", fields: [toId], references: [id], onDelete: Restrict)
+
+  @@id([fromId, toId])
+  @@map("requirement_links")
+}
+
+/// Parámetros de las reglas (p. ej. umbrales por dotación). Mientras no estén
+/// confirmados con fuente oficial, las reglas que los usan responden «requiere revisión».
+model ApplicabilityParameter {
+  key           String    @id
+  label         String
+  value         Int?
+  confirmed     Boolean   @default(false)
+  source        String?
+  confirmedById String?   @map("confirmed_by_id") @db.Uuid
+  confirmedAt   DateTime? @map("confirmed_at")
+
+  @@map("applicability_parameters")
+}
+
+model ChecklistTemplate {
+  id               String            @id @default(uuid()) @db.Uuid
+  code             String            @unique
+  name             String
+  level            RequirementLevel
+  /// Estados posibles al llenar (lista desplegable del original).
+  statusVocabulary String[]          @map("status_vocabulary")
+  versions         TemplateVersion[]
+
+  @@map("checklist_templates")
+}
+
+model TemplateVersion {
+  id          String        @id @default(uuid()) @db.Uuid
+  templateId  String        @map("template_id") @db.Uuid
+  version     Int
+  status      VersionStatus @default(BORRADOR)
+  importRunId String?       @map("import_run_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  template  ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  importRun ImportRun?        @relation(fields: [importRunId], references: [id], onDelete: Restrict)
+  items     TemplateItem[]
+
+  @@unique([templateId, version])
+  @@map("template_versions")
+}
+
+model TemplateItem {
+  templateVersionId    String @map("template_version_id") @db.Uuid
+  requirementVersionId String @map("requirement_version_id") @db.Uuid
+  position             Int
+
+  templateVersion    TemplateVersion    @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  requirementVersion RequirementVersion @relation(fields: [requirementVersionId], references: [id], onDelete: Restrict)
+
+  @@id([templateVersionId, requirementVersionId])
+  @@unique([templateVersionId, position])
+  @@map("template_items")
 }

@@ -7,6 +7,7 @@ const items = [
   { href: "/", label: "Inicio" },
   { href: "/mi-empresa", label: "Mi empresa" },
   { href: "/contratos", label: "Mis contratos" },
+  { href: "/requisitos", label: "Requisitos" },
 ];
 
 export function Nav() {
