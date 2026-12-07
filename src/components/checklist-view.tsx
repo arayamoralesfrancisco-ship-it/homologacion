@@ -59,6 +59,13 @@ type Suggestion = {
   createdAt: Date;
 };
 
+type ReuseCandidate = {
+  versionId: string;
+  fileName: string;
+  expiresAt: Date | null;
+  contractCode: string;
+};
+
 type Reviewer = { id: string; legalName: string };
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
@@ -91,9 +98,13 @@ export function ChecklistView({
   reviewAs = [],
   reviewAction,
   respondAction,
+  reuse = {},
+  reuseAction,
   ai,
 }: {
   respondAction?: Action;
+  reuse?: Record<string, ReuseCandidate[]>;
+  reuseAction?: Action;
   items: Item[];
   canDecide: boolean;
   decideAction: Action;
@@ -171,6 +182,8 @@ export function ChecklistView({
                       reviewAs={reviewAs}
                       reviewAction={reviewAction}
                       respondAction={respondAction}
+                      reuse={reuse[i.id]}
+                      reuseAction={reuseAction}
                       ai={ai}
                     />
                   )}
@@ -282,9 +295,13 @@ function EvidenceBlock({
   reviewAs,
   reviewAction,
   respondAction,
+  reuse,
+  reuseAction,
   ai,
 }: {
   respondAction?: Action;
+  reuse?: ReuseCandidate[];
+  reuseAction?: Action;
   ai?: { suggest: Action; decide: Action };
   item: Item;
   canUpload: boolean;
@@ -485,6 +502,36 @@ function EvidenceBlock({
               </li>
             ))}
           </ul>
+        </details>
+      )}
+      {canUpload && reuseAction && reuse && reuse.length > 0 && (
+        <details className="mt-2" open={!current}>
+          <summary className="cursor-pointer text-slate-600 underline">
+            Usar el documento de otra asignación de este trabajador
+          </summary>
+          <ActionForm
+            action={reuseAction}
+            submitLabel="Usar este documento"
+            pendingLabel="Copiando…"
+            className="mt-3 space-y-3"
+          >
+            <input type="hidden" name="itemId" value={item.id} />
+            <Field
+              label="Documento"
+              hint="Al usarlo autorizas que esta mandante lo vea. Lo revisará por su cuenta."
+            >
+              <Select name="sourceVersionId" required>
+                {reuse.map((c) => (
+                  <option key={c.versionId} value={c.versionId}>
+                    {c.fileName} · contrato {c.contractCode}
+                    {c.expiresAt
+                      ? ` · vence el ${formatDate(c.expiresAt)}`
+                      : ""}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </ActionForm>
         </details>
       )}
       {canUpload && uploadAction && (

@@ -203,3 +203,82 @@ export async function setCompanyBookSharing(ctx: AccessContext, relationshipId: 
     metadata: { mandanteId: rel.mandanteId },
   });
 }
+
+// ---------- Reutilizar un documento del mismo trabajador en otra asignación ----------
+
+/** Documentos vigentes del mismo trabajador y del mismo requisito en sus OTRAS asignaciones (solo para su empresa). */
+export async function listReuseCandidates(ctx: AccessContext, assignmentId: string) {
+  const a = await db.workerAssignment.findUnique({
+    where: { id: assignmentId },
+    select: { workerId: true, worker: { select: { employerId: true } }, checklists: { take: 1, select: { items: { select: { id: true, requirementVersion: { select: { requirementId: true } } } } } } },
+  });
+  const m = a && ctx.memberships.find((x) => x.organizationId === a.worker.employerId);
+  const checklist = a?.checklists[0];
+  if (!checklist || !m || !WRITE_ROLES.includes(m.role)) return {};
+  const today = new Date();
+  const versions = await db.evidenceVersion.findMany({
+    where: {
+      status: "VIGENTE",
+      OR: [{ expiresAt: null }, { expiresAt: { gte: today } }],
+      document: { checklistItem: { checklist: { assignment: { workerId: a.workerId, id: { not: assignmentId } } } } },
+    },
+    select: {
+      id: true, fileName: true, expiresAt: true,
+      document: { select: { checklistItem: { select: { requirementVersion: { select: { requirementId: true } }, checklist: { select: { assignment: { select: { contract: { select: { code: true } } } } } } } } } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  const out: Record<string, { versionId: string; fileName: string; expiresAt: Date | null; contractCode: string }[]> = {};
+  for (const i of checklist.items) {
+    const c = versions.filter((v) => v.document.checklistItem.requirementVersion.requirementId === i.requirementVersion.requirementId);
+    if (c.length) {
+      out[i.id] = c.map((v) => ({ versionId: v.id, fileName: v.fileName, expiresAt: v.expiresAt, contractCode: v.document.checklistItem.checklist.assignment!.contract.code }));
+    }
+  }
+  return out;
+}
+
+/** La contratista autoriza usar en esta asignación un documento ya cargado en otra del mismo trabajador. Se copia (con su huella verificada) y la mandante lo revisa de nuevo. */
+export async function reuseEvidence(ctx: AccessContext, input: { itemId: string; sourceVersionId: string }) {
+  const [target, src] = await Promise.all([
+    loadItem(input.itemId),
+    db.evidenceVersion.findUnique({
+      where: { id: input.sourceVersionId },
+      include: { document: { include: { checklistItem: { include: { requirementVersion: true, checklist: { include: { assignment: { include: { contract: true } } } } } } } } },
+    }),
+  ]);
+  if (!target || !src) throw new AccessDenied();
+  const m = ctx.memberships.find((x) => x.organizationId === target.checklist.organizationId);
+  if (!m || !WRITE_ROLES.includes(m.role)) throw new AccessDenied();
+  const srcItem = src.document.checklistItem;
+  const targetReq = await db.requirementVersion.findUnique({ where: { id: target.requirementVersionId }, select: { requirementId: true } });
+  if (
+    src.document.organizationId !== target.checklist.organizationId ||
+    !target.checklist.assignment ||
+    srcItem.checklist.assignment?.workerId !== target.checklist.assignment.workerId ||
+    srcItem.id === target.id ||
+    srcItem.requirementVersion.requirementId !== targetReq?.requirementId
+  ) {
+    throw new AccessDenied();
+  }
+  if (src.status !== "VIGENTE") throw new ValidationError("Ese documento fue reemplazado o retirado.");
+  if (src.expiresAt && src.expiresAt < new Date()) throw new ValidationError("Ese documento está vencido; carga uno vigente.");
+  const data = await getStorage().get(src.storageKey);
+  if (createHash("sha256").update(data).digest("hex") !== src.sha256) throw new ValidationError("No se pudo verificar la integridad del documento original.");
+  const version = await uploadEvidence(ctx, {
+    itemId: target.id,
+    file: new File([new Uint8Array(data)], src.fileName, { type: src.mimeType }),
+    issuedAt: src.issuedAt,
+    expiresAt: src.expiresAt,
+    note: `Reutilizado de la asignación al contrato ${srcItem.checklist.assignment!.contract.code}`,
+  });
+  await audit({
+    action: "EVIDENCE_REUSED",
+    actorUserId: ctx.userId,
+    organizationId: target.checklist.organizationId,
+    entityType: "evidence_version",
+    entityId: version.id,
+    metadata: { sourceVersionId: src.id, sha256: src.sha256 },
+  });
+  return version;
+}

@@ -5,6 +5,7 @@ import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
 import { ValidationError } from "@/server/workers";
 import {
+  reuseEvidence,
   retireEvidence,
   setCompanyBookSharing,
   uploadEvidence,
@@ -80,5 +81,26 @@ export async function shareBookAction(
     ok: share
       ? "Autorizado: la mandante puede ver tus documentos legales."
       : "Autorización retirada.",
+  };
+}
+
+export async function reuseEvidenceAction(
+  _: FormState,
+  fd: FormData,
+): Promise<FormState> {
+  const { ctx } = await requireAccess();
+  try {
+    await reuseEvidence(ctx, {
+      itemId: String(fd.get("itemId")),
+      sourceVersionId: String(fd.get("sourceVersionId")),
+    });
+  } catch (e) {
+    if (e instanceof ValidationError || e instanceof AccessDenied)
+      return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return {
+    ok: "Documento reutilizado. Queda pendiente de revisión por esta mandante.",
   };
 }

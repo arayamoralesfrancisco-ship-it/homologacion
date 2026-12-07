@@ -4,7 +4,7 @@ import { db } from "@/server/db";
 import { AccessDenied, getAccessContext } from "@/server/access";
 import { importCatalog } from "@/server/catalog/import";
 import { createAssignment, createWorker, decideApplicability, ensureCompanyBook, getAssignment, getChecklist, ValidationError } from "@/server/workers";
-import { setCompanyBookSharing, uploadEvidence } from "@/server/evidence";
+import { listReuseCandidates, reuseEvidence, setCompanyBookSharing, uploadEvidence } from "@/server/evidence";
 import {
   decideHabilitation,
   effectiveHabilitation,
@@ -173,6 +173,31 @@ describe("Responder una observación sin subir otro archivo", () => {
     expect(await listReviewInbox(ce)).toEqual([]);
     const resp = await db.reviewResponse.findFirstOrThrow({ where: { reviewId: r.id } });
     await expect(db.reviewResponse.update({ where: { id: resp.id }, data: { text: "Texto cambiado después" } })).rejects.toThrow();
+  });
+});
+
+describe("Reutilizar un documento en otra asignación", () => {
+  it("solo el mismo trabajador y requisito; la otra mandante lo revisa por su cuenta", async () => {
+    const cx = await ctx(s.users.adminX.id);
+    const workerId = (await db.workerAssignment.findUniqueOrThrow({ where: { id: assignmentId } })).workerId;
+    const otherId = (await createAssignment(cx, { workerId, contractId: s.contracts.contractBX.id })).id;
+    const v = await upload(ci01);
+    const cand = await listReuseCandidates(cx, otherId);
+    const [targetItem] = Object.keys(cand);
+    expect(Object.keys(cand)).toHaveLength(1);
+    expect(cand[targetItem][0].versionId).toBe(v.id);
+    expect(await listReuseCandidates(await ctx(s.users.adminB.id), otherId)).toEqual({});
+
+    await expect(reuseEvidence(await ctx(s.users.adminY.id), { itemId: targetItem, sourceVersionId: v.id })).rejects.toBeInstanceOf(AccessDenied);
+    const otherCl = (await getChecklist(cx, (await getAssignment(cx, otherId))!.checklistId!))!;
+    const wrongItem = otherCl.items.find((i) => i.id !== targetItem && i.applicability !== "NO_APLICA")!.id;
+    await expect(reuseEvidence(cx, { itemId: wrongItem, sourceVersionId: v.id })).rejects.toBeInstanceOf(AccessDenied);
+
+    const copy = await reuseEvidence(cx, { itemId: targetItem, sourceVersionId: v.id });
+    expect(copy.sha256).toBe(v.sha256);
+    expect(copy.storageKey).not.toBe(v.storageKey);
+    expect((await listReviewInbox(await ctx(s.users.adminB.id))).map((x) => x.versionId)).toEqual([copy.id]);
+    expect(await db.auditLog.count({ where: { action: "EVIDENCE_REUSED", entityId: copy.id } })).toBe(1);
   });
 });
 

@@ -7,8 +7,10 @@ import { aiDecideAction, aiSuggestAction } from "../../ai-actions";
 import { decideAction } from "../../checklist-actions";
 import {
   retireEvidenceAction,
+  reuseEvidenceAction,
   uploadEvidenceAction,
 } from "../../evidence-actions";
+import { listReuseCandidates } from "@/server/evidence";
 import {
   habilitationAction,
   reviewAction,
@@ -24,9 +26,10 @@ export default async function AsignacionPage({
   const { ctx } = await requireAccess();
   const a = await getAssignment(ctx, id);
   if (!a) notFound();
-  const [checklist, compliance] = await Promise.all([
+  const [checklist, compliance, reuse] = await Promise.all([
     a.checklistId ? getChecklist(ctx, a.checklistId) : null,
     getAssignmentCompliance(ctx, a.id),
+    listReuseCandidates(ctx, a.id),
   ]);
   const counts = { APLICA: 0, REVISION: 0, NO_APLICA: 0 };
   checklist?.items.forEach((i) => counts[i.applicability]++);
@@ -93,6 +96,8 @@ export default async function AsignacionPage({
             reviewAs={checklist.reviewAs}
             reviewAction={reviewAction}
             respondAction={respondAction}
+            reuse={reuse}
+            reuseAction={reuseEvidenceAction}
             ai={
               checklist.aiEnabled
                 ? { suggest: aiSuggestAction, decide: aiDecideAction }
