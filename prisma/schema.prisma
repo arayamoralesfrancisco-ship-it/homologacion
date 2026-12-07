@@ -38,12 +38,15 @@ enum ContractStatus {
 }
 
 model Organization {
-  id        String           @id @default(uuid()) @db.Uuid
-  kind      OrganizationKind
-  legalName String           @map("legal_name")
-  rut       String           @unique
-  createdAt DateTime         @default(now()) @map("created_at")
-  updatedAt DateTime         @updatedAt @map("updated_at")
+  id                  String                   @id @default(uuid()) @db.Uuid
+  kind                OrganizationKind
+  legalName           String                   @map("legal_name")
+  invitationsSent     RelationshipInvitation[] @relation("InvitationMandante")
+  reviewResponses     ReviewResponse[]         @relation("ReviewResponseOrg")
+  invitationsReceived RelationshipInvitation[] @relation("InvitationContratista")
+  rut                 String                   @unique
+  createdAt           DateTime                 @default(now()) @map("created_at")
+  updatedAt           DateTime                 @updatedAt @map("updated_at")
 
   members                Membership[]
   asMandante             ContractorRelationship[] @relation("MandanteSide")
@@ -68,21 +71,24 @@ model Organization {
 }
 
 model User {
-  id                String    @id @default(uuid()) @db.Uuid
-  email             String    @unique
-  name              String
-  passwordHash      String    @map("password_hash")
-  isPlatformAdmin   Boolean   @default(false) @map("is_platform_admin")
-  active            Boolean   @default(true)
-  lastLoginAt       DateTime? @map("last_login_at")
+  id                 String                   @id @default(uuid()) @db.Uuid
+  email              String                   @unique
+  name               String
+  invitationsMade    RelationshipInvitation[] @relation("InvitationInvitedBy")
+  reviewResponses    ReviewResponse[]         @relation("ReviewResponseAuthor")
+  invitationsDecided RelationshipInvitation[] @relation("InvitationDecidedBy")
+  passwordHash       String                   @map("password_hash")
+  isPlatformAdmin    Boolean                  @default(false) @map("is_platform_admin")
+  active             Boolean                  @default(true)
+  lastLoginAt        DateTime?                @map("last_login_at")
   /// Secreto TOTP cifrado (AES-256-GCM). Nunca se guarda en claro.
-  mfaSecretEnc      String?   @map("mfa_secret_enc")
-  mfaEnabledAt      DateTime? @map("mfa_enabled_at")
+  mfaSecretEnc       String?                  @map("mfa_secret_enc")
+  mfaEnabledAt       DateTime?                @map("mfa_enabled_at")
   /// Último intervalo de 30 s usado: impide reutilizar un código.
-  mfaLastStep       Int?      @map("mfa_last_step")
-  passwordChangedAt DateTime? @map("password_changed_at")
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
+  mfaLastStep        Int?                     @map("mfa_last_step")
+  passwordChangedAt  DateTime?                @map("password_changed_at")
+  createdAt          DateTime                 @default(now()) @map("created_at")
+  updatedAt          DateTime                 @updatedAt @map("updated_at")
 
   memberships             Membership[]
   sessions                Session[]
@@ -688,7 +694,9 @@ model ReviewResponse {
   text           String
   createdAt      DateTime @default(now()) @map("created_at")
 
-  review EvidenceReview @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+  review       EvidenceReview @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+  organization Organization   @relation("ReviewResponseOrg", fields: [organizationId], references: [id], onDelete: Restrict)
+  author       User           @relation("ReviewResponseAuthor", fields: [authorId], references: [id], onDelete: Restrict)
 
   @@map("review_responses")
 }
@@ -932,4 +940,33 @@ model AiSuggestion {
 
   @@index([versionId, createdAt])
   @@map("ai_suggestions")
+}
+
+enum RelationshipInvitationStatus {
+  PENDIENTE
+  ACEPTADA
+  RECHAZADA
+  CANCELADA
+}
+
+/// Invitación de una mandante a una contratista ya registrada. El vínculo se crea solo cuando la contratista acepta.
+model RelationshipInvitation {
+  id            String                       @id @default(uuid()) @db.Uuid
+  mandanteId    String                       @map("mandante_id") @db.Uuid
+  contratistaId String                       @map("contratista_id") @db.Uuid
+  invitedById   String                       @map("invited_by_id") @db.Uuid
+  message       String?
+  status        RelationshipInvitationStatus @default(PENDIENTE)
+  decidedById   String?                      @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime?                    @map("decided_at")
+  createdAt     DateTime                     @default(now()) @map("created_at")
+
+  mandante    Organization @relation("InvitationMandante", fields: [mandanteId], references: [id], onDelete: Restrict)
+  contratista Organization @relation("InvitationContratista", fields: [contratistaId], references: [id], onDelete: Restrict)
+  invitedBy   User         @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Restrict)
+  decidedBy   User?        @relation("InvitationDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([contratistaId, status])
+  @@index([mandanteId, status])
+  @@map("relationship_invitations")
 }

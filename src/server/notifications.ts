@@ -15,6 +15,7 @@ export const NOTIFICATION_KINDS = {
   DOCUMENTO_APROBADO: "Documentos aprobados",
   HABILITACION: "Decisiones de habilitación y homologación",
   DOCUMENTO_POR_VENCER: "Documentos vencidos o por vencer",
+  VINCULO: "Invitaciones y vínculos entre empresas",
 } as const;
 
 export type NotificationKind = keyof typeof NOTIFICATION_KINDS;

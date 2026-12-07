@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
-import { saveCompanyProfile } from "@/server/workers";
+import { saveCompanyProfile, ValidationError } from "@/server/workers";
+import { answerInvitation, inviteContratista } from "@/server/relationships";
 import { parseTri } from "@/components/fields";
 import type { FormState } from "@/components/action-form";
 
@@ -65,4 +66,37 @@ export async function saveProfileAction(
   }
   revalidatePath("/", "layout");
   return { ok: "Datos guardados. Los requisitos se recalcularon." };
+}
+
+async function guarded(fn: () => Promise<string>): Promise<FormState> {
+  try {
+    const ok = await fn();
+    revalidatePath("/", "layout");
+    return { ok };
+  } catch (e) {
+    if (e instanceof ValidationError || e instanceof AccessDenied) return { error: e.message };
+    throw e;
+  }
+}
+
+export async function inviteContratistaAction(_: FormState, fd: FormData): Promise<FormState> {
+  const { ctx } = await requireAccess();
+  return guarded(async () => {
+    await inviteContratista(ctx, {
+      mandanteId: String(fd.get("mandanteId")),
+      rut: String(fd.get("rut") ?? ""),
+      message: String(fd.get("message") ?? ""),
+    });
+    return "Invitación enviada. El vínculo se activará cuando la empresa la acepte.";
+  });
+}
+
+export async function answerInvitationAction(_: FormState, fd: FormData): Promise<FormState> {
+  const { ctx } = await requireAccess();
+  const answer = String(fd.get("answer"));
+  if (answer !== "ACEPTADA" && answer !== "RECHAZADA" && answer !== "CANCELADA") return { error: "Respuesta no válida." };
+  return guarded(async () => {
+    await answerInvitation(ctx, String(fd.get("invitationId")), answer);
+    return answer === "ACEPTADA" ? "Invitación aceptada. Ya están vinculadas." : answer === "RECHAZADA" ? "Invitación rechazada." : "Invitación cancelada.";
+  });
 }

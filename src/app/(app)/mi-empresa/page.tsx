@@ -13,21 +13,104 @@ import {
   listSites,
 } from "@/server/access";
 import { listHomologations } from "@/server/review";
+import { listInvitations } from "@/server/relationships";
+import { answerInvitationAction, inviteContratistaAction } from "./actions";
+import { Field, TextInput } from "@/components/fields";
 import { HabilitationBadge } from "@/components/status";
 import {
+  formatDate,
   kindLabel,
   relationshipStatusLabel,
   roleLabel,
 } from "@/components/labels";
 
+function Invitations({
+  orgId,
+  kind,
+  isAdmin,
+  invitations,
+}: {
+  orgId: string;
+  kind: "MANDANTE" | "CONTRATISTA";
+  isAdmin: boolean;
+  invitations: Awaited<ReturnType<typeof listInvitations>>;
+}) {
+  if (!isAdmin) return null;
+  const mine =
+    kind === "MANDANTE"
+      ? invitations.sent.filter((i) => i.mandante.id === orgId)
+      : invitations.received.filter((i) => i.contratista.id === orgId);
+  return (
+    <div className="mb-3 space-y-2">
+      {mine.map((i) => {
+        const other = kind === "MANDANTE" ? i.contratista : i.mandante;
+        return (
+          <div
+            key={i.id}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-950"
+          >
+            <div>
+              {kind === "MANDANTE" ? "Invitación enviada a " : "Invitación de "}
+              <strong>{other.legalName}</strong> (RUT {other.rut}) ·{" "}
+              {formatDate(i.createdAt)}
+              {i.message && <div className="mt-1">«{i.message}»</div>}
+            </div>
+            <span className="flex gap-2">
+              {kind === "CONTRATISTA" ? (
+                <>
+                  <ActionForm action={answerInvitationAction} submitLabel="Aceptar" className="inline">
+                    <input type="hidden" name="invitationId" value={i.id} />
+                    <input type="hidden" name="answer" value="ACEPTADA" />
+                  </ActionForm>
+                  <ActionForm action={answerInvitationAction} submitLabel="Rechazar" className="inline">
+                    <input type="hidden" name="invitationId" value={i.id} />
+                    <input type="hidden" name="answer" value="RECHAZADA" />
+                  </ActionForm>
+                </>
+              ) : (
+                <ActionForm action={answerInvitationAction} submitLabel="Cancelar invitación" className="inline">
+                  <input type="hidden" name="invitationId" value={i.id} />
+                  <input type="hidden" name="answer" value="CANCELADA" />
+                </ActionForm>
+              )}
+            </span>
+          </div>
+        );
+      })}
+      {kind === "MANDANTE" && (
+        <details className="rounded-lg border border-slate-200 p-3 text-sm">
+          <summary className="cursor-pointer font-medium">
+            Invitar a una empresa contratista
+          </summary>
+          <ActionForm
+            action={inviteContratistaAction}
+            submitLabel="Enviar invitación"
+            className="mt-3 space-y-3"
+          >
+            <input type="hidden" name="mandanteId" value={orgId} />
+            <Field label="RUT de la empresa" hint="La empresa debe estar registrada en la plataforma.">
+              <TextInput name="rut" required placeholder="76.123.456-7" />
+            </Field>
+            <Field label="Mensaje (opcional)">
+              <TextInput name="message" maxLength={500} />
+            </Field>
+          </ActionForm>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export default async function MiEmpresaPage() {
   const { ctx } = await requireAccess();
-  const [orgs, counterparties, sites, homologations] = await Promise.all([
-    listMyOrganizations(ctx),
-    listCounterparties(ctx),
-    listSites(ctx),
-    listHomologations(ctx),
-  ]);
+  const [orgs, counterparties, sites, homologations, invitations] =
+    await Promise.all([
+      listMyOrganizations(ctx),
+      listCounterparties(ctx),
+      listSites(ctx),
+      listHomologations(ctx),
+      listInvitations(ctx),
+    ]);
   const aiOn = aiAvailable();
   const aiFlags = Object.fromEntries(
     (
@@ -119,6 +202,12 @@ export default async function MiEmpresaPage() {
                   ? "Contratistas vinculadas"
                   : "Mandantes con las que trabajas"}
               </h3>
+              <Invitations
+                orgId={org.id}
+                kind={org.kind}
+                isAdmin={role === "ORG_ADMIN"}
+                invitations={invitations}
+              />
               {links.length === 0 ? (
                 <p className="mt-1 text-sm text-slate-600">
                   Sin vínculos todavía.

@@ -6,7 +6,7 @@ export const PASSWORD = "Clave-de-prueba-123";
 /** Vacía todas las tablas de la base de pruebas (TRUNCATE no activa el bloqueo de auditoría por fila). */
 export async function resetDb() {
   await db.$executeRawUnsafe(
-    `TRUNCATE ai_suggestions, payment_events, payment_transactions, subscriptions, password_resets, invitations, login_challenges, mfa_recovery_codes, notification_preferences, notifications, habilitation_decisions, evidence_reviews, evidence_versions, evidence_documents, applicability_decisions, checklist_items, checklists, worker_assignments, workers, company_profiles, template_items, template_versions, checklist_templates, requirement_links, requirement_versions, requirements, catalog_notes, requirement_sources, import_runs, applicability_parameters, contract_sites, contracts, sites, contractor_relationships, sessions, memberships, audit_logs, users, organizations CASCADE`,
+    `TRUNCATE relationship_invitations, review_responses, ai_suggestions, payment_events, payment_transactions, subscriptions, password_resets, invitations, login_challenges, mfa_recovery_codes, notification_preferences, notifications, habilitation_decisions, evidence_reviews, evidence_versions, evidence_documents, applicability_decisions, checklist_items, checklists, worker_assignments, workers, company_profiles, template_items, template_versions, checklist_templates, requirement_links, requirement_versions, requirements, catalog_notes, requirement_sources, import_runs, applicability_parameters, contract_sites, contracts, sites, contractor_relationships, sessions, memberships, audit_logs, users, organizations CASCADE`,
   );
 }
 
