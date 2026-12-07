@@ -4,6 +4,7 @@ import { ActionForm, type FormState } from "./action-form";
 import { Field, Select } from "./fields";
 import { formatDate, reviewOutcomeLabel } from "./labels";
 import { ItemStatusBadge } from "./status";
+import { FileInput } from "./file-input";
 
 type Item = {
   id: string;
@@ -548,14 +549,11 @@ function EvidenceBlock({
             <input type="hidden" name="itemId" value={item.id} />
             <Field
               label="Archivo"
-              hint="PDF, JPG o PNG, hasta 4 MB. Desde el celular puedes tomar una foto."
+              hint="PDF, JPG o PNG, hasta 4 MB. Desde el celular puedes tomar una foto: si pesa más, la achicamos al cargarla."
             >
-              <input
+              <FileInput
                 name="file"
-                type="file"
-                required
                 accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                className="mt-1 block w-full text-sm"
               />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
