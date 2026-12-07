@@ -8,7 +8,7 @@ import { uploadEvidence } from "@/server/evidence";
 import { reviewEvidence } from "@/server/review";
 import { listNotifications, markRead, runExpiryAlerts, setPreference, unreadCount } from "@/server/notifications";
 import { getOverview, listAssignmentStates, listExpiring } from "@/server/overview";
-import { buildReport, safeCell, toCsv, toXlsx } from "@/server/reports";
+import { buildReport, safeCell, toCsv, toPdf, toXlsx } from "@/server/reports";
 import { GET as cronGET } from "@/app/api/cron/vencimientos/route";
 import { addDays, startOfToday } from "@/lib/dates";
 import { buildScenario } from "./fixtures";
@@ -112,6 +112,18 @@ describe("Informes", () => {
     expect(filtered.rows).toEqual([]);
     const h = await buildReport(await ctx(s.users.adminA.id), "homologaciones");
     expect(h.rows.every((r) => r[1] !== "Mandante B")).toBe(true);
+  });
+
+  it("filtra por período y faena, y genera PDF", async () => {
+    const cA = await ctx(s.users.adminA.id);
+    const today = new Date(new Date().toISOString().slice(0, 10));
+    expect((await buildReport(cA, "trabajadores", { from: today, to: today })).rows.length).toBe(1);
+    const past = new Date("2020-01-01");
+    expect((await buildReport(cA, "trabajadores", { from: past, to: past })).rows).toEqual([]);
+    expect((await buildReport(cA, "trabajadores", { siteId: s.sites.siteA2.id })).rows).toEqual([]);
+    const pdf = await toPdf(await buildReport(cA, "detalle"), "Detalle de requisitos", "Generado — prueba ñandú ✓");
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    expect((await toPdf({ columns: ["a"], rows: [] }, "Vacío", "")).length).toBeGreaterThan(500);
   });
 
   it("protege contra fórmulas en CSV y Excel", async () => {

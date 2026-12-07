@@ -21,10 +21,20 @@ function assignmentScope(ctx: AccessContext): Prisma.WorkerAssignmentWhereInput 
 }
 
 /** Estado de cada asignación visible: cumplimiento y habilitación ante la mandante del contrato. */
-export async function listAssignmentStates(ctx: AccessContext, filter: { contractId?: string } = {}) {
+export type ReportFilter = { contractId?: string; siteId?: string; from?: Date; to?: Date };
+
+export async function listAssignmentStates(ctx: AccessContext, filter: ReportFilter = {}) {
   const today = startOfToday();
   const rows = await db.workerAssignment.findMany({
-    where: { AND: [assignmentScope(ctx), filter.contractId ? { contractId: filter.contractId } : {}] },
+    where: {
+      AND: [
+        assignmentScope(ctx),
+        filter.contractId ? { contractId: filter.contractId } : {},
+        filter.siteId ? { siteId: filter.siteId } : {},
+        // Período: asignaciones creadas entre las fechas (ambas incluidas).
+        filter.from || filter.to ? { createdAt: { ...(filter.from && { gte: filter.from }), ...(filter.to && { lt: addDays(filter.to, 1) }) } } : {},
+      ],
+    },
     include: {
       worker: { select: { id: true, rut: true, firstName: true, lastName: true, position: true, employer: { select: { legalName: true } } } },
       contract: { select: { id: true, code: true, title: true, mandanteId: true, mandante: { select: { legalName: true } } } },
@@ -108,6 +118,7 @@ export async function listExpiring(ctx: AccessContext, days = EXPIRY_WINDOW_DAYS
       workerRut: cl.assignment?.worker.rut ?? null,
       contract: cl.assignment?.contract.code ?? null,
       contractId: cl.assignment?.contract.id ?? null,
+      siteId: cl.assignment?.siteId ?? null,
       subject: cl.assignment ? `${cl.assignment.worker.firstName} ${cl.assignment.worker.lastName} · ${cl.assignment.contract.code}` : "Documentos de la empresa",
       href: cl.assignment ? `/asignaciones/${cl.assignmentId}` : `/mi-empresa/documentos?org=${cl.organizationId}`,
     };
