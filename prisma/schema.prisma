@@ -1,0 +1,197 @@
+// Modelo de datos — Entrega 1: fundaciones, organizaciones, usuarios,
+// relaciones mandante–contratista, contratos y faenas.
+// Ver docs/ENTREGA_1.md para el diccionario de datos y las reglas de acceso.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrganizationKind {
+  MANDANTE
+  CONTRATISTA
+}
+
+/// Rol de una persona dentro de UNA organización (no global).
+enum MemberRole {
+  ORG_ADMIN // administra su organización
+  EVALUADOR // prevencionista/evaluador (normalmente en mandante)
+  ENCARGADO_DOCUMENTAL // gestiona documentos (normalmente en contratista)
+  LECTOR // solo consulta
+}
+
+enum RelationshipStatus {
+  ACTIVA
+  SUSPENDIDA
+  TERMINADA
+}
+
+enum ContractStatus {
+  BORRADOR
+  VIGENTE
+  SUSPENDIDO
+  TERMINADO
+}
+
+model Organization {
+  id        String           @id @default(uuid()) @db.Uuid
+  kind      OrganizationKind
+  legalName String           @map("legal_name")
+  rut       String           @unique
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  members                Membership[]
+  asMandante             ContractorRelationship[] @relation("MandanteSide")
+  asContratista          ContractorRelationship[] @relation("ContratistaSide")
+  sites                  Site[]
+  contractsAsMandante    Contract[]               @relation("ContractMandante")
+  contractsAsContratista Contract[]               @relation("ContractContratista")
+
+  @@map("organizations")
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  name            String
+  passwordHash    String    @map("password_hash")
+  isPlatformAdmin Boolean   @default(false) @map("is_platform_admin")
+  active          Boolean   @default(true)
+  lastLoginAt     DateTime? @map("last_login_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  memberships Membership[]
+  sessions    Session[]
+  auditLogs   AuditLog[]
+
+  @@map("users")
+}
+
+model Membership {
+  id             String     @id @default(uuid()) @db.Uuid
+  userId         String     @map("user_id") @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  role           MemberRole
+  createdAt      DateTime   @default(now()) @map("created_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+  @@map("memberships")
+}
+
+/// Sesión de inicio. Solo se guarda el hash del token; el token viaja en una cookie httpOnly.
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Vínculo entre una mandante y una contratista. Cada vínculo tiene sus propios
+/// contratos, requisitos y evaluaciones (multi-mandante).
+model ContractorRelationship {
+  id            String             @id @default(uuid()) @db.Uuid
+  mandanteId    String             @map("mandante_id") @db.Uuid
+  contratistaId String             @map("contratista_id") @db.Uuid
+  status        RelationshipStatus @default(ACTIVA)
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  mandante    Organization @relation("MandanteSide", fields: [mandanteId], references: [id], onDelete: Restrict)
+  contratista Organization @relation("ContratistaSide", fields: [contratistaId], references: [id], onDelete: Restrict)
+  contracts   Contract[]
+
+  @@unique([mandanteId, contratistaId])
+  @@unique([id, mandanteId, contratistaId], map: "contractor_relationships_id_parties_key")
+  @@index([contratistaId])
+  @@map("contractor_relationships")
+}
+
+/// Faena o centro de trabajo. Pertenece a la mandante.
+model Site {
+  id         String   @id @default(uuid()) @db.Uuid
+  mandanteId String   @map("mandante_id") @db.Uuid
+  name       String
+  region     String?
+  commune    String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  mandante  Organization   @relation(fields: [mandanteId], references: [id], onDelete: Restrict)
+  contracts ContractSite[]
+
+  @@index([mandanteId])
+  @@map("sites")
+}
+
+/// Contrato o servicio dentro de un vínculo mandante–contratista.
+/// mandanteId y contratistaId se copian del vínculo para filtrar por organización
+/// con índices simples; la capa de datos verifica que coincidan.
+model Contract {
+  id             String         @id @default(uuid()) @db.Uuid
+  relationshipId String         @map("relationship_id") @db.Uuid
+  mandanteId     String         @map("mandante_id") @db.Uuid
+  contratistaId  String         @map("contratista_id") @db.Uuid
+  code           String
+  title          String
+  status         ContractStatus @default(BORRADOR)
+  startDate      DateTime?      @map("start_date") @db.Date
+  endDate        DateTime?      @map("end_date") @db.Date
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  relationship ContractorRelationship @relation(fields: [relationshipId, mandanteId, contratistaId], references: [id, mandanteId, contratistaId], onDelete: Restrict, onUpdate: Restrict, map: "contracts_relationship_parties_fkey")
+  mandante     Organization           @relation("ContractMandante", fields: [mandanteId], references: [id], onDelete: Restrict)
+  contratista  Organization           @relation("ContractContratista", fields: [contratistaId], references: [id], onDelete: Restrict)
+  sites        ContractSite[]
+
+  @@unique([mandanteId, code])
+  @@index([contratistaId])
+  @@index([relationshipId])
+  @@map("contracts")
+}
+
+model ContractSite {
+  contractId String @map("contract_id") @db.Uuid
+  siteId     String @map("site_id") @db.Uuid
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  site     Site     @relation(fields: [siteId], references: [id], onDelete: Restrict)
+
+  @@id([contractId, siteId])
+  @@index([siteId])
+  @@map("contract_sites")
+}
+
+/// Registro de auditoría: solo se agrega, nunca se edita.
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  action         String
+  entityType     String?  @map("entity_type")
+  entityId       String?  @map("entity_id")
+  metadata       Json?
+  ip             String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([action, entityId, createdAt])
+  @@map("audit_logs")
+}
