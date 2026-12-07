@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { requireAccess } from "@/server/auth/current";
+import { getCompanyProfile } from "@/server/workers";
+import { ProfileForm } from "./profile-form";
 import { listCounterparties, listMyOrganizations, listSites } from "@/server/access";
 import { kindLabel, relationshipStatusLabel, roleLabel } from "@/components/labels";
 
@@ -9,6 +12,7 @@ export default async function MiEmpresaPage() {
     listCounterparties(ctx),
     listSites(ctx),
   ]);
+  const profiles = Object.fromEntries(await Promise.all(orgs.map(async (o) => [o.id, await getCompanyProfile(ctx, o.id)] as const)));
 
   return (
     <div className="space-y-8">
@@ -26,6 +30,20 @@ export default async function MiEmpresaPage() {
                 {role ? ` · Tu rol: ${roleLabel[role]}` : ""}
               </p>
             </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/mi-empresa/documentos?org=${org.id}`} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm text-white">
+                Documentos legales de la empresa
+              </Link>
+            </div>
+            {role === "ORG_ADMIN" ? (
+              <div className="rounded-xl border border-slate-200 p-4">
+                <h3 className="font-medium">Datos de la empresa</h3>
+                <p className="mt-1 mb-4 text-sm text-slate-500">
+                  Con estos datos calculamos qué documentos corresponden a tu empresa. Lo que no sepas, déjalo en «No sé todavía».
+                </p>
+                <ProfileForm organizationId={org.id} profile={profiles[org.id]} />
+              </div>
+            ) : null}
             <div>
               <h3 className="text-sm font-medium text-slate-700">
                 {org.kind === "MANDANTE" ? "Contratistas vinculadas" : "Mandantes con las que trabajas"}

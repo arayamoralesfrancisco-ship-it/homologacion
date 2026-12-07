@@ -1,0 +1,39 @@
+import type { ReactNode } from "react";
+
+const input = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 focus:border-slate-900 focus:outline-none";
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="text-sm font-medium text-slate-700">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+    </label>
+  );
+}
+
+export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={input} />;
+}
+
+export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={input} />;
+}
+
+/** Pregunta Sí / No / No sé. «No sé» deja el dato vacío y el requisito queda en revisión. */
+export function YesNoUnknown({ name, label, defaultValue }: { name: string; label: string; defaultValue?: boolean | null }) {
+  const v = defaultValue === true ? "si" : defaultValue === false ? "no" : "";
+  return (
+    <Field label={label}>
+      <Select name={name} defaultValue={v}>
+        <option value="">No sé todavía</option>
+        <option value="si">Sí</option>
+        <option value="no">No</option>
+      </Select>
+    </Field>
+  );
+}
+
+export function parseTri(v: FormDataEntryValue | null): boolean | null {
+  return v === "si" ? true : v === "no" ? false : null;
+}

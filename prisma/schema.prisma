@@ -52,6 +52,9 @@ model Organization {
   contractsAsMandante    Contract[]               @relation("ContractMandante")
   contractsAsContratista Contract[]               @relation("ContractContratista")
   requirements           Requirement[]
+  companyProfile         CompanyProfile?
+  workers                Worker[]
+  checklists             Checklist[]
 
   @@map("organizations")
 }
@@ -131,9 +134,10 @@ model Site {
   commune    String?
   createdAt  DateTime @default(now()) @map("created_at")
 
-  mandante     Organization   @relation(fields: [mandanteId], references: [id], onDelete: Restrict)
+  mandante     Organization       @relation(fields: [mandanteId], references: [id], onDelete: Restrict)
   contracts    ContractSite[]
   requirements Requirement[]
+  assignments  WorkerAssignment[]
 
   @@index([mandanteId])
   @@map("sites")
@@ -160,6 +164,7 @@ model Contract {
   contratista  Organization           @relation("ContractContratista", fields: [contratistaId], references: [id], onDelete: Restrict)
   sites        ContractSite[]
   requirements Requirement[]
+  assignments  WorkerAssignment[]
 
   @@unique([mandanteId, code])
   @@index([contratistaId])
@@ -325,9 +330,10 @@ model RequirementVersion {
   createdByUserId           String?       @map("created_by_user_id") @db.Uuid
   createdAt                 DateTime      @default(now()) @map("created_at")
 
-  requirement   Requirement    @relation(fields: [requirementId], references: [id], onDelete: Restrict)
-  importRun     ImportRun?     @relation(fields: [importRunId], references: [id], onDelete: Restrict)
-  templateItems TemplateItem[]
+  requirement    Requirement     @relation(fields: [requirementId], references: [id], onDelete: Restrict)
+  importRun      ImportRun?      @relation(fields: [importRunId], references: [id], onDelete: Restrict)
+  templateItems  TemplateItem[]
+  checklistItems ChecklistItem[]
 
   @@unique([requirementId, version])
   @@map("requirement_versions")
@@ -380,9 +386,10 @@ model TemplateVersion {
   importRunId String?       @map("import_run_id") @db.Uuid
   createdAt   DateTime      @default(now()) @map("created_at")
 
-  template  ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
-  importRun ImportRun?        @relation(fields: [importRunId], references: [id], onDelete: Restrict)
-  items     TemplateItem[]
+  template   ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  importRun  ImportRun?        @relation(fields: [importRunId], references: [id], onDelete: Restrict)
+  items      TemplateItem[]
+  checklists Checklist[]
 
   @@unique([templateId, version])
   @@map("template_versions")
@@ -399,4 +406,164 @@ model TemplateItem {
   @@id([templateVersionId, requirementVersionId])
   @@unique([templateVersionId, position])
   @@map("template_items")
+}
+
+// ============================================================
+// Entrega 3: trabajadores, asignaciones y checklists guardados.
+// ============================================================
+
+enum WorkerLink {
+  CONTRATO_TRABAJO
+  HONORARIOS
+  OTRO
+}
+
+enum AssignmentStatus {
+  ACTIVA
+  FINALIZADA
+}
+
+enum ChecklistKind {
+  INGRESO_TRABAJADOR
+  LIBRO_EMPRESA
+}
+
+enum Applicability {
+  APLICA
+  NO_APLICA
+  REVISION
+}
+
+/// Datos de la empresa que usa el motor de reglas. null = no se sabe todavía.
+model CompanyProfile {
+  organizationId                String   @id @map("organization_id") @db.Uuid
+  economicActivity              String?  @map("economic_activity")
+  contactName                   String?  @map("contact_name")
+  contactEmail                  String?  @map("contact_email")
+  contactPhone                  String?  @map("contact_phone")
+  dotacion                      Int?
+  tieneTrabajadores             Boolean? @map("tiene_trabajadores")
+  tieneTrabajadoresDependientes Boolean? @map("tiene_trabajadores_dependientes")
+  entregaEpp                    Boolean? @map("entrega_epp")
+  usaSustanciasQuimicas         Boolean? @map("usa_sustancias_quimicas")
+  tieneExposiciones             Boolean? @map("tiene_exposiciones")
+  agentesRiesgo                 String[] @map("agentes_riesgo")
+  agentesRiesgoDeclarados       Boolean  @default(false) @map("agentes_riesgo_declarados")
+  cargosRequierenLicencias      Boolean? @map("cargos_requieren_licencias")
+  tareasConProcedimiento        Boolean? @map("tareas_con_procedimiento")
+  updatedById                   String?  @map("updated_by_id") @db.Uuid
+  updatedAt                     DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@map("company_profiles")
+}
+
+/// Ficha del trabajador: solo los datos necesarios. Pertenece a su empleador (contratista).
+model Worker {
+  id         String     @id @default(uuid()) @db.Uuid
+  employerId String     @map("employer_id") @db.Uuid
+  rut        String
+  firstName  String     @map("first_name")
+  lastName   String     @map("last_name")
+  position   String
+  link       WorkerLink
+  active     Boolean    @default(true)
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  employer    Organization       @relation(fields: [employerId], references: [id], onDelete: Restrict)
+  assignments WorkerAssignment[]
+
+  @@unique([employerId, rut])
+  @@map("workers")
+}
+
+/// Asignación del trabajador a un contrato (y faena). La habilitación se evalúa aquí,
+/// nunca se extrapola a otra asignación.
+model WorkerAssignment {
+  id                       String           @id @default(uuid()) @db.Uuid
+  workerId                 String           @map("worker_id") @db.Uuid
+  contractId               String           @map("contract_id") @db.Uuid
+  siteId                   String?          @map("site_id") @db.Uuid
+  taskDescription          String?          @map("task_description")
+  status                   AssignmentStatus @default(ACTIVA)
+  startDate                DateTime?        @map("start_date") @db.Date
+  endDate                  DateTime?        @map("end_date") @db.Date
+  requiereEpp              Boolean?         @map("requiere_epp")
+  operaEquiposOVehiculos   Boolean?         @map("opera_equipos_o_vehiculos")
+  tareasCriticas           String[]         @map("tareas_criticas")
+  tareasCriticasDeclaradas Boolean          @default(false) @map("tareas_criticas_declaradas")
+  requiereAptitudEspecial  Boolean?         @map("requiere_aptitud_especial")
+  createdById              String?          @map("created_by_id") @db.Uuid
+  createdAt                DateTime         @default(now()) @map("created_at")
+  updatedAt                DateTime         @updatedAt @map("updated_at")
+
+  worker     Worker      @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  contract   Contract    @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  site       Site?       @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  checklists Checklist[]
+
+  @@index([workerId])
+  @@index([contractId])
+  @@map("worker_assignments")
+}
+
+/// Checklist generado desde una plantilla versionada. INGRESO_TRABAJADOR: por asignación.
+/// LIBRO_EMPRESA: uno por empresa (perfil maestro de la contratista).
+model Checklist {
+  id                String        @id @default(uuid()) @db.Uuid
+  kind              ChecklistKind
+  organizationId    String        @map("organization_id") @db.Uuid
+  assignmentId      String?       @unique @map("assignment_id") @db.Uuid
+  templateVersionId String        @map("template_version_id") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at")
+  evaluatedAt       DateTime      @map("evaluated_at")
+
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  assignment      WorkerAssignment? @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  templateVersion TemplateVersion   @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  items           ChecklistItem[]
+
+  @@index([organizationId])
+  @@map("checklists")
+}
+
+model ChecklistItem {
+  id                    String         @id @default(uuid()) @db.Uuid
+  checklistId           String         @map("checklist_id") @db.Uuid
+  requirementVersionId  String         @map("requirement_version_id") @db.Uuid
+  position              Int
+  origin                String
+  /// Resultado del motor de reglas con los datos conocidos.
+  computedApplicability Applicability  @map("computed_applicability")
+  computedExplanation   String         @map("computed_explanation")
+  /// Decisión manual vigente (si existe). El historial está en applicability_decisions.
+  manualApplicability   Applicability? @map("manual_applicability")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @updatedAt @map("updated_at")
+
+  checklist          Checklist               @relation(fields: [checklistId], references: [id], onDelete: Restrict)
+  requirementVersion RequirementVersion      @relation(fields: [requirementVersionId], references: [id], onDelete: Restrict)
+  decisions          ApplicabilityDecision[]
+
+  @@unique([checklistId, requirementVersionId])
+  @@map("checklist_items")
+}
+
+/// Historial de decisiones manuales de aplicabilidad («no aplica» exige motivo, autor y fecha).
+model ApplicabilityDecision {
+  id             String         @id @default(uuid()) @db.Uuid
+  itemId         String         @map("item_id") @db.Uuid
+  outcome        Applicability?
+  reason         String
+  supportingNote String?        @map("supporting_note")
+  decidedById    String         @map("decided_by_id") @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  item ChecklistItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([itemId, createdAt])
+  @@map("applicability_decisions")
 }
