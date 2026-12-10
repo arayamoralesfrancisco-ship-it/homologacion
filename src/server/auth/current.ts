@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE, validateSession } from "./session";
 import { getAccessContext } from "../access";
@@ -16,11 +16,6 @@ export const requireAccess = cache(async () => {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   const ctx = await getAccessContext(user.id);
-  // Opcional (REQUIRE_ADMIN_MFA=1): los administradores deben activar la verificación en dos pasos.
-  if (process.env.REQUIRE_ADMIN_MFA === "1" && !user.mfaEnabledAt && isAdmin(user, ctx)) {
-    const path = (await headers()).get("x-pathname") ?? "";
-    if (!path.startsWith("/cuenta")) redirect("/cuenta?mfa=requerida");
-  }
   return { user, ctx };
 });
 

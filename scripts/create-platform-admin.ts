@@ -23,7 +23,7 @@ async function main() {
   if (problem) throw new Error(problem);
   const user = await db.user.create({ data: { email, name, passwordHash: await hashPassword(password), isPlatformAdmin: true } });
   await db.auditLog.create({ data: { actorUserId: user.id, action: "PLATFORM_ADMIN_GRANTED", entityType: "User", entityId: user.id } });
-  console.log("Administrador de la plataforma creado. Ingrese y active la verificación en dos pasos.");
+  console.log("Administrador de la plataforma creado.");
 }
 
 main()

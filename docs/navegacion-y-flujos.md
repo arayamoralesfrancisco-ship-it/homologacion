@@ -38,6 +38,6 @@ Las rutas internas no cambiaron, así que los enlaces existentes, avisos y prueb
 
 ## Flujos de esta fase
 
-1. **Ingreso:** `/login` → (verificación en dos pasos si corresponde) → `/`. Autenticación real, ya existente.
+1. **Ingreso:** `/login` → `/`. Autenticación real, ya existente.
 2. **Inicio:** muestra la tarea más urgente como "Siguiente paso" y el resto como tarjetas que llevan a `/pendientes#…`.
 3. **Planteamiento:** `/solicitudes` explica el proceso de 5 pasos. Se construirá en la Fase 2 (ver `roadmap.md`).

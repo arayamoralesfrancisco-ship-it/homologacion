@@ -37,8 +37,7 @@ export default function TerminosPage() {
       </p>
       <h2 className="text-lg font-semibold text-slate-900">4. Cuentas</h2>
       <p>
-        Cada persona usa su propia cuenta. Los administradores deben activar la
-        verificación en dos pasos. Las acciones importantes quedan registradas
+        Cada persona usa su propia cuenta. Las acciones importantes quedan registradas
         en una auditoría que no se puede modificar.
       </p>
       <h2 className="text-lg font-semibold text-slate-900">5. Pagos</h2>

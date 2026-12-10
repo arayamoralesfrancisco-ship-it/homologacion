@@ -22,7 +22,7 @@ export async function validateSession(token: string | undefined, now = new Date(
   if (!token) return null;
   const session = await db.session.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { id: true, name: true, email: true, active: true, isPlatformAdmin: true, mfaEnabledAt: true } } },
+    include: { user: { select: { id: true, name: true, email: true, active: true, isPlatformAdmin: true } } },
   });
   if (!session) return null;
   if (session.expiresAt <= now || !session.user.active) {

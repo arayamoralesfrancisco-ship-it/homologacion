@@ -24,4 +24,4 @@ Cada fase requiere autorización expresa antes de comenzar.
 
 ## Pendientes heredados antes de operar con datos reales
 
-Ver `REVISION_FINAL.md`, sección 6: validación legal del catálogo, antivirus, restauración probada en Supabase, MFA obligatorio para administradores, revisión legal de términos y privacidad, y proveedor de correo.
+Ver `REVISION_FINAL.md`, sección 6: validación legal del catálogo, antivirus, restauración probada en Supabase, revisión legal de términos y privacidad, y proveedor de correo.

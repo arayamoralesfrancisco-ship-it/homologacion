@@ -63,6 +63,7 @@ export const auditActionLabel: Record<string, string> = {
   LOGIN_FAILED: "Ingreso fallido",
   LOGIN_LOCKED: "Ingreso bloqueado por intentos",
   LOGIN_OK: "Ingresó",
+  // MFA_* y LOGIN_PASSWORD_OK_MFA_PENDING: la verificación en dos pasos se quitó, pero quedan en la auditoría histórica.
   LOGIN_PASSWORD_OK_MFA_PENDING: "Contraseña correcta, falta el código",
   LOGOUT: "Salió",
   MANDANTE_REQUIREMENT_CREATED: "Creó un requisito propio",

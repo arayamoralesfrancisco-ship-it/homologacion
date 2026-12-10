@@ -20,7 +20,7 @@ Estado al cierre de la **Fase 1** (2026-12-10). Este documento describe lo que e
 
 ```
 src/app/(publico)     Páginas sin sesión: precios, términos, privacidad
-src/app/login, ...    Acceso, verificación en dos pasos, invitación, nueva contraseña
+src/app/login, ...    Acceso, invitación, nueva contraseña
 src/app/(app)         Área autenticada: layout.tsx exige sesión (requireAccess)
   layout.tsx          App shell: barra superior + SideNav (escritorio) + MobileNav (móvil)
   nav.tsx             Definición única del menú y su filtrado por rol

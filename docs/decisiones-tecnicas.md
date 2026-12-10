@@ -11,6 +11,7 @@
 | D7 | "Planteamiento y solicitudes" visible en el menú con etiqueta "Próximamente" y vista informativa | Es el corazón del producto según la especificación; mostrarla sin simular funcionamiento | Ocultarla |
 | D8 | Esqueleto de carga (`(app)/loading.tsx`) | Todas las vistas autenticadas consultan la base de datos | — |
 | D9 | `prisma.config.ts`: `DIRECT_URL || DATABASE_URL` (antes `??`) | `.env.example` define `DIRECT_URL=""` y con `??` las migraciones locales fallaban | — |
+| D11 | **Se quita la verificación en dos pasos** (2026-12-10) | Decisión del dueño: la app es para personas sin conocimientos técnicos y el código del celular es una traba. Contradice la sección 11 de `Base de Proyecto.md`, que la pedía para administradores. Las columnas y tablas de la base se conservan (migraciones solo aditivas); el inicio de sesión ya no las usa. | Mantenerla opcional u oculta |
 | D10 | Insignias de "sin leer" en `red-700` en vez de `coral` | Coral con texto blanco da 3,76:1, bajo AA | — |
 
 ## Decisiones pendientes (requieren al dueño)

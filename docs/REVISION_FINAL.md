@@ -59,7 +59,7 @@ Ninguno en el código.
 | A1 | **Las referencias legales no están validadas.** Hay 4 umbrales (RIOHS, Comité Paritario, Delegado SST, Departamento de Prevención) y 6 referencias genéricas (CI-07, CI-16, CI-19, CI-22, DL-26, DL-27) sin confirmar. El sistema ya los marca «requiere revisión» y no los aprueba solo. | Un abogado o prevencionista los valida con fuente oficial. |
 | A2 | **No hay antivirus para los archivos subidos.** Hoy se valida el tipo real, el tamaño y la descarga como adjunto. | Integrar un análisis antivirus antes de aceptar documentos reales. |
 | A3 | **La restauración de respaldos en Supabase no se ha probado.** El simulacro local fue exitoso. | Hacerla una vez publicada (sección 4). |
-| A4 | **La verificación en dos pasos para administradores depende de una variable.** | Definir `REQUIRE_ADMIN_MFA=1` en Vercel. |
+| A4 | ~~La verificación en dos pasos para administradores depende de una variable.~~ | **Cerrado 2026-12-10:** el dueño decidió quitar la verificación en dos pasos (`decisiones-tecnicas.md`, D11). |
 
 ### Medio
 
@@ -112,7 +112,7 @@ Ninguno en el código.
 - [ ] A1 Validación legal del catálogo, con responsable y fecha.
 - [ ] A2 Antivirus de documentos.
 - [ ] A3 Restauración probada en Supabase.
-- [ ] A4 `REQUIRE_ADMIN_MFA=1` y la verificación en dos pasos activada por cada administrador.
+- [x] A4 No aplica: la verificación en dos pasos se quitó por decisión del dueño (D11).
 - [ ] Términos de servicio y política de privacidad revisados por un abogado.
 - [ ] Proveedor de correo para invitaciones y avisos (opcional pero recomendado).
 - [ ] Revisión de seguridad externa (pentest), recomendada.

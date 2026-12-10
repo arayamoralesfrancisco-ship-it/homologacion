@@ -51,7 +51,7 @@ export async function listOrgAdminView(ctx: AccessContext, organizationId: strin
   const [members, invitations] = await Promise.all([
     db.membership.findMany({
       where: { organizationId },
-      include: { user: { select: { id: true, name: true, email: true, active: true, lastLoginAt: true, mfaEnabledAt: true } } },
+      include: { user: { select: { id: true, name: true, email: true, active: true, lastLoginAt: true } } },
       orderBy: { createdAt: "asc" },
     }),
     db.invitation.findMany({ where: { organizationId, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } }),

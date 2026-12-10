@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Bell, LogOut } from "lucide-react";
-import { isAdmin, requireAccess } from "@/server/auth/current";
+import { requireAccess } from "@/server/auth/current";
 import { unreadCount } from "@/server/notifications";
 import { kindLabel } from "@/components/labels";
 import { Logo } from "@/components/ui/logo";
@@ -63,17 +63,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </button>
           </form>
         </div>
-        {isAdmin(user, ctx) && !user.mfaEnabledAt && (
-          <div className="border-t border-amber-200 bg-amber-50 text-sm text-amber-900">
-            <div className="mx-auto max-w-6xl px-4 py-2 lg:px-8">
-              Eres administrador: protege tu cuenta con la{" "}
-              <Link href="/cuenta" className="font-medium underline">
-                verificación en dos pasos
-              </Link>
-              .
-            </div>
-          </div>
-        )}
       </header>
 
       <main id="contenido" className="mx-auto w-full max-w-6xl px-4 pt-6 pb-28 lg:px-8 lg:pb-10">
