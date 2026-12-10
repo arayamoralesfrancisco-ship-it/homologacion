@@ -11,6 +11,7 @@ import { draftDocx } from "@/server/draft-docx";
 import { DbStorage } from "@/server/storage";
 import {
   GENERABLE,
+  HOMOLOGACION,
   MISSING,
   approveDocument,
   askClient,
@@ -28,6 +29,7 @@ import {
   MAX_REQUESTS_PER_DAY,
 } from "@/server/service";
 import { buildScenario, PASSWORD } from "./fixtures";
+import { homologacionFor } from "@/lib/motivos";
 
 let s: Awaited<ReturnType<typeof buildScenario>>;
 const ctx = (id: string) => getAccessContext(id);
@@ -94,7 +96,7 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     const id = await submit();
     const docs = await db.serviceDocument.findMany({ where: { requestId: id }, include: { versions: true } });
     expect(docs.length).toBeGreaterThan(0);
-    expect(docs.every((d) => GENERABLE[d.code] === d.reviewerRole)).toBe(true);
+    expect(docs.every((d) => (GENERABLE[d.code] ?? (HOMOLOGACION[d.code] && "PREVENCIONISTA")) === d.reviewerRole)).toBe(true);
     expect(docs.some((d) => d.code === "DL-24")).toBe(false); // liquidaciones: no las elabora el equipo
     const v = docs[0].versions[0];
     expect(v.content).toContain("Contratista X");
@@ -159,6 +161,39 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     expect((await getRequestForClient(cx, third))!.messages.map((m) => m.text)).toEqual(["Ya tienes todos tus documentos en «Mis documentos»."]);
     expect(await db.notification.count({ where: { userId: s.users.adminX.id, title: "Tu solicitud está cerrada" } })).toBe(1);
     await expect(closeRequest(pc, third, "Otra vez cerrada.")).rejects.toThrow("ya está cerrada");
+  });
+
+  it("según para qué lo necesita, prepara también los documentos de homologación", async () => {
+    const cx = await ctx(s.users.adminX.id);
+    const send = () =>
+      submitRequest(cx, {
+        organizationId: s.orgs.contratistaX.id,
+        need: "Me pidieron homologarme con la minera para entrar a la faena.",
+        answers: { faena: "Faena Sur", contratante: "Minera A", tareasCriticas: "Trabajo en altura", motivos: ["homologacion"] },
+        profile: PROFILE,
+      });
+    const codes = async (id: string) => (await db.serviceDocument.findMany({ where: { requestId: id }, select: { code: true } })).map((d) => d.code);
+    const first = await codes(await send());
+    expect(first).toEqual(expect.arrayContaining(["HP-01", "HP-02", "HP-03", "HP-12", "DL-02"]));
+    expect(first).not.toContain("HP-08"); // no hubo accidente
+    const ast = await db.serviceDocument.findFirstOrThrow({ where: { code: "HP-01" }, include: { versions: true } });
+    expect(ast.versions[0].content).toContain("Faena Sur");
+    expect(ast.versions[0].content).toContain("Homologarme o acreditarme con una mandante");
+    // Segunda homologación (otra faena): se repiten los de la obra, no los de la empresa.
+    const second = await codes(await send());
+    expect(second).toEqual(expect.arrayContaining(["HP-01", "HP-02", "HP-12"]));
+    expect(second).not.toContain("HP-03");
+    expect(second.some((c) => c.startsWith("DL-"))).toBe(false);
+  });
+
+  it("reglas de los documentos de homologación", () => {
+    const base: Parameters<typeof homologacionFor>[0] = { motivos: [], isMandante: false, tareasCriticas: false, entregaEpp: null, personas: null };
+    expect(homologacionFor(base)).toEqual([]);
+    expect(homologacionFor({ ...base, motivos: ["accidente"] })).toEqual(["HP-07", "HP-08"]);
+    expect(homologacionFor({ ...base, entregaEpp: true })).toEqual(["HP-04"]);
+    expect(homologacionFor({ ...base, motivos: ["contratistas"] })).toEqual([]); // solo mandantes
+    expect(homologacionFor({ ...base, isMandante: true, motivos: ["contratistas"], personas: 20 })).toEqual(["HP-13"]);
+    expect(homologacionFor({ ...base, isMandante: true, motivos: ["contratistas"], personas: 80 })).toEqual(["HP-13", "HP-14"]);
   });
 
   it("limita las solicitudes diarias de una empresa", async () => {

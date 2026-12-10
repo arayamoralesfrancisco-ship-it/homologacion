@@ -6,6 +6,7 @@ import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
 import { A_MEDIDA, HOMOLOGACION, getRequestForTeam, listGenerable } from "@/server/service";
 import { formatDate, orgTypeLabel } from "@/components/labels";
+import { MOTIVOS, parseMotivos } from "@/lib/motivos";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/cards";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -37,6 +38,7 @@ export default async function EquipoSolicitudPage({ params }: PageProps<"/equipo
   const p = r.organization.companyProfile;
   const answers = r.answers as Record<string, unknown>;
   const porConfirmar = Array.isArray(answers.porConfirmar) ? (answers.porConfirmar as string[]) : [];
+  const motivos = parseMotivos(Array.isArray(answers.motivos) ? answers.motivos : []);
   const st = teamRequestStatus[r.status];
   const inRequest = new Set(r.documents.map((d) => d.code));
   const addable = (await listGenerable()).filter((g) => !inRequest.has(g.code));
@@ -55,6 +57,7 @@ export default async function EquipoSolicitudPage({ params }: PageProps<"/equipo
         <Card>
           <h2 className="text-xl font-extrabold text-marino">Lo que pidió el cliente</h2>
           <p className="mt-2 text-lg">«{r.need}»</p>
+          {motivos.length > 0 && <p className="mt-2 text-base"><strong>Para qué:</strong> {motivos.map((m) => MOTIVOS[m]).join(" · ")}</p>}
           {typeof answers.comentarios === "string" && answers.comentarios && (
             <div className="mt-3 rounded-2xl bg-amber-50 p-3">
               <p className="text-sm font-bold text-amber-900">Además nos contó:</p>

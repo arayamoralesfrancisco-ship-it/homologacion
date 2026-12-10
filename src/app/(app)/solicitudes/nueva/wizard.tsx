@@ -6,6 +6,7 @@ import { StepDots } from "@/components/ui/big-tile";
 import { buttonClass } from "@/components/ui/button";
 import { inputClass } from "@/components/fields";
 import { MUTUALS } from "@/lib/mutual";
+import { MOTIVOS } from "@/lib/motivos";
 import { submitRequestAction } from "../actions";
 
 type Tri = boolean | null | undefined;
@@ -74,6 +75,21 @@ export function RequestWizard({ organizationId, type, profile }: WizardProps) {
       <input type="hidden" name="organizationId" value={organizationId} />
 
       <Step n={0} step={step} title="¿Qué necesitas resolver?" help="Cuéntalo con tus palabras. No necesitas saber nombres de decretos ni de documentos. Puedes pedir cualquier documento de prevención, por ejemplo para homologarte con una mandante.">
+        <fieldset className="space-y-2">
+          <legend className="text-lg font-bold text-marino">¿Para qué lo necesitas? Marca todo lo que corresponda.</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {Object.entries(MOTIVOS)
+              .filter(([k]) => k !== "contratistas" || type === "mandante")
+              .map(([k, t]) => (
+                <label key={k} className="cursor-pointer">
+                  <input type="checkbox" name="motivos" value={k} className="peer sr-only" />
+                  <span className="flex min-h-14 items-center rounded-2xl border-2 border-marino/15 bg-white px-4 py-2 text-base font-bold text-marino peer-checked:border-marino peer-checked:bg-marino peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-cielo">
+                    {t}
+                  </span>
+                </label>
+              ))}
+          </div>
+        </fieldset>
         <textarea
           name="need"
           required
@@ -245,6 +261,7 @@ function buildSummary(fd: FormData): [string, string][] {
   const t = (k: string) => String(fd.get(k) ?? "").trim();
   const tri = (k: string) => ({ si: "Sí", no: "No" })[t(k) as "si" | "no"] ?? "No sé";
   const rows: [string, string][] = [
+    ["Para qué", fd.getAll("motivos").map((m) => MOTIVOS[String(m) as keyof typeof MOTIVOS]).filter(Boolean).join(" · ") || "—"],
     ["Lo que necesitas", t("need")],
     ["Actividad", t("economicActivity") || "—"],
     ["Trabajadores", t("dotacion") || "No sé"],

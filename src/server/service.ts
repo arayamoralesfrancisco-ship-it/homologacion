@@ -8,6 +8,7 @@ import { ValidationError, ensureCompanyBook, getChecklist, saveCompanyProfile, t
 import { notifyOrganization, notifyTeam } from "./notifications";
 import { MAX_FILE_BYTES, getStorage } from "./storage";
 import type { ProfessionalRole } from "@/generated/prisma/client";
+import { MOTIVOS, homologacionFor, type Motivo } from "@/lib/motivos";
 
 /**
  * Servicio Homologa Prevención: el cliente responde preguntas, la app prepara borradores
@@ -59,6 +60,7 @@ export type RequestAnswers = {
   trabajadores?: string;
   tareasCriticas?: string;
   comentarios?: string; // «¿Algo más que quieras contarnos?», al final del formulario
+  motivos?: Motivo[]; // para qué necesita los documentos
 };
 
 export type SubmitInput = {
@@ -90,6 +92,7 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
     trabajadores: clip(input.answers.trabajadores, 20),
     tareasCriticas: clip(input.answers.tareasCriticas, 1000),
     comentarios: clip(input.answers.comentarios, 2000),
+    motivos: (input.answers.motivos ?? []).filter((m) => m in MOTIVOS),
   };
 
   // Los datos de la empresa alimentan el motor de reglas: con ellos se sabe qué documentos le corresponden.
@@ -107,6 +110,16 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
   const toConfirm = missing.filter((i) => i.applicability === "REVISION").map((i) => i.requirementVersion.requirement.code);
 
   const org = await db.organization.findUniqueOrThrow({ where: { id: input.organizationId }, include: { companyProfile: true } });
+  // Documentos de homologación según para qué los necesita. Los de cada obra o evento se preparan en cada solicitud;
+  // los de la empresa (matriz legal, programa anual…), una sola vez.
+  const personas = Number.parseInt(answers.trabajadores ?? "", 10);
+  const extra = homologacionFor({
+    motivos: answers.motivos ?? [],
+    isMandante: org.kind === "MANDANTE",
+    tareasCriticas: !!answers.tareasCriticas || org.companyProfile?.tareasConProcedimiento === true,
+    entregaEpp: org.companyProfile?.entregaEpp ?? null,
+    personas: Number.isFinite(personas) ? personas : (org.companyProfile?.dotacion ?? null),
+  }).filter((code) => HOMOLOGACION[code].porFaena || !already.has(code));
   const request = await db.serviceRequest.create({
     data: {
       organizationId: input.organizationId,
@@ -114,7 +127,8 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
       need,
       answers: { ...answers, porConfirmar: toConfirm },
       documents: {
-        create: toGenerate.map((i) => {
+        create: [
+          ...toGenerate.map((i) => {
           const content = buildDraft({ org, need, answers, item: i.requirementVersion });
           return {
             organizationId: input.organizationId,
@@ -125,7 +139,13 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
             templateVersion: TEMPLATE_VERSION,
             versions: { create: { version: 1, content, sha256: sha(content) } },
           };
-        }),
+          }),
+          ...extra.map((code) => {
+            const h = HOMOLOGACION[code];
+            const content = buildDraft({ org, need, answers, item: homologacionItem(code) });
+            return { organizationId: input.organizationId, code, title: h.title, reviewerRole: "PREVENCIONISTA" as const, templateVersion: TEMPLATE_VERSION, versions: { create: { version: 1, content, sha256: sha(content) } } };
+          }),
+        ],
       },
     },
     include: { documents: { select: { id: true } } },
@@ -325,22 +345,27 @@ export async function listGenerable() {
  * Otros documentos que piden las mandantes para homologar a una empresa y que valida el prevencionista,
  * fuera de la hoja «Documentos legales» del catálogo. El borrador es una guía genérica: el prevencionista lo completa.
  */
-export const HOMOLOGACION: Record<string, { title: string; objetivo: string; referencia: string; registros: string; soloMandante?: boolean }> = {
-  "HP-01": { title: "Análisis Seguro de Trabajo (AST) por tarea crítica", objetivo: "Identificar paso a paso los peligros de una tarea crítica y las medidas de control antes de ejecutarla.", referencia: "Ley 16.744, art. 68; DS 44 (2024), gestión preventiva de los riesgos laborales", registros: "AST firmado por el supervisor y los trabajadores que ejecutan la tarea." },
-  "HP-02": { title: "Plan de Seguridad y Salud en el Trabajo de la obra o faena", objetivo: "Definir cómo se controlarán los riesgos durante el contrato: organización, responsables, actividades preventivas y seguimiento.", referencia: "Ley 16.744; Ley 20.123; DS 76 (2006); DS 44 (2024)", registros: "Plan firmado, cronograma de actividades y registros de cumplimiento." },
+export const HOMOLOGACION: Record<string, { title: string; objetivo: string; referencia: string; registros: string; soloMandante?: boolean; porFaena?: boolean }> = {
+  "HP-01": { title: "Análisis Seguro de Trabajo (AST) por tarea crítica", objetivo: "Identificar paso a paso los peligros de una tarea crítica y las medidas de control antes de ejecutarla.", referencia: "Ley 16.744, art. 68; DS 44 (2024), gestión preventiva de los riesgos laborales", registros: "AST firmado por el supervisor y los trabajadores que ejecutan la tarea.", porFaena: true },
+  "HP-02": { title: "Plan de Seguridad y Salud en el Trabajo de la obra o faena", objetivo: "Definir cómo se controlarán los riesgos durante el contrato: organización, responsables, actividades preventivas y seguimiento.", referencia: "Ley 16.744; Ley 20.123; DS 76 (2006); DS 44 (2024)", registros: "Plan firmado, cronograma de actividades y registros de cumplimiento.", porFaena: true },
   "HP-03": { title: "Matriz de requisitos legales en seguridad y salud en el trabajo", objetivo: "Listar las normas de seguridad y salud que aplican a la empresa y cómo se cumple cada una.", referencia: "Ley 16.744 y sus reglamentos; DS 594 (1999); DS 44 (2024)", registros: "Matriz revisada al menos una vez al año." },
   "HP-04": { title: "Matriz de elementos de protección personal (EPP) por cargo", objetivo: "Definir qué EPP necesita cada cargo según sus riesgos, con su certificación.", referencia: "Ley 16.744, art. 68; DS 594 (1999), art. 53; DS 18 (1982), certificación de EPP", registros: "Matriz firmada y registros de entrega de EPP." },
-  "HP-05": { title: "Programa de inspecciones y observaciones planeadas", objetivo: "Programar inspecciones de lugares, equipos y herramientas, y observaciones de conducta, con sus responsables y frecuencia.", referencia: "DS 44 (2024); DS 594 (1999)", registros: "Listas de verificación completadas y seguimiento de las medidas correctivas." },
+  "HP-05": { title: "Programa de inspecciones y observaciones planeadas", objetivo: "Programar inspecciones de lugares, equipos y herramientas, y observaciones de conducta, con sus responsables y frecuencia.", referencia: "DS 44 (2024); DS 594 (1999)", registros: "Listas de verificación completadas y seguimiento de las medidas correctivas.", porFaena: true },
   "HP-06": { title: "Programa anual de capacitación en prevención de riesgos", objetivo: "Planificar las capacitaciones del año según los riesgos de cada cargo.", referencia: "Ley 16.744; DS 44 (2024), obligación de informar y capacitar", registros: "Programa firmado y registros de asistencia a cada capacitación." },
   "HP-07": { title: "Procedimiento de investigación de accidentes e incidentes", objetivo: "Establecer cómo se reporta, investiga y corrige cada accidente o incidente.", referencia: "Ley 16.744, art. 76; DS 101 (1968); Circulares SUSESO sobre accidentes graves y fatales", registros: "Reportes de incidente, informes de investigación y seguimiento de medidas." },
-  "HP-08": { title: "Informe de investigación de accidente", objetivo: "Analizar un accidente o incidente concreto, sus causas y las medidas para que no se repita.", referencia: "Ley 16.744, art. 76; DS 101 (1968)", registros: "Informe firmado, declaraciones y plan de medidas correctivas." },
-  "HP-09": { title: "Informe de estadísticas de accidentabilidad y siniestralidad", objetivo: "Presentar las tasas de accidentabilidad, siniestralidad y frecuencia del período, con su análisis.", referencia: "Ley 16.744; DS 67 (1999); datos del organismo administrador", registros: "Certificado del organismo administrador que respalda las cifras." },
-  "HP-10": { title: "Registro de charlas de seguridad (charla diaria o de 5 minutos)", objetivo: "Dejar constancia de las charlas breves de seguridad antes de comenzar la jornada.", referencia: "Ley 16.744, art. 68; DS 44 (2024)", registros: "Registro con tema, fecha, relator y firma de los asistentes." },
-  "HP-11": { title: "Lista de verificación de equipos y herramientas", objetivo: "Verificar el estado de equipos, herramientas y vehículos antes de usarlos.", referencia: "DS 594 (1999); DS 44 (2024)", registros: "Listas de verificación firmadas y equipos fuera de servicio identificados." },
-  "HP-12": { title: "Informe de cumplimiento en seguridad y salud para homologación", objetivo: "Resumir, con firma del prevencionista, el estado de la documentación preventiva de la empresa para presentarlo a la mandante.", referencia: "Ley 16.744; Ley 20.123; DS 76 (2006)", registros: "Informe firmado con la lista de documentos vigentes." },
+  "HP-08": { title: "Informe de investigación de accidente", objetivo: "Analizar un accidente o incidente concreto, sus causas y las medidas para que no se repita.", referencia: "Ley 16.744, art. 76; DS 101 (1968)", registros: "Informe firmado, declaraciones y plan de medidas correctivas.", porFaena: true },
+  "HP-09": { title: "Informe de estadísticas de accidentabilidad y siniestralidad", objetivo: "Presentar las tasas de accidentabilidad, siniestralidad y frecuencia del período, con su análisis.", referencia: "Ley 16.744; DS 67 (1999); datos del organismo administrador", registros: "Certificado del organismo administrador que respalda las cifras.", porFaena: true },
+  "HP-10": { title: "Registro de charlas de seguridad (charla diaria o de 5 minutos)", objetivo: "Dejar constancia de las charlas breves de seguridad antes de comenzar la jornada.", referencia: "Ley 16.744, art. 68; DS 44 (2024)", registros: "Registro con tema, fecha, relator y firma de los asistentes.", porFaena: true },
+  "HP-11": { title: "Lista de verificación de equipos y herramientas", objetivo: "Verificar el estado de equipos, herramientas y vehículos antes de usarlos.", referencia: "DS 594 (1999); DS 44 (2024)", registros: "Listas de verificación firmadas y equipos fuera de servicio identificados.", porFaena: true },
+  "HP-12": { title: "Informe de cumplimiento en seguridad y salud para homologación", objetivo: "Resumir, con firma del prevencionista, el estado de la documentación preventiva de la empresa para presentarlo a la mandante.", referencia: "Ley 16.744; Ley 20.123; DS 76 (2006)", registros: "Informe firmado con la lista de documentos vigentes.", porFaena: true },
   "HP-13": { title: "Reglamento Especial para Empresas Contratistas y Subcontratistas", objetivo: "Fijar las reglas de seguridad y salud que deben cumplir las contratistas y subcontratistas en la obra o faena.", referencia: "Ley 16.744, art. 66 bis; DS 76 (2006)", registros: "Reglamento firmado y constancia de entrega a cada contratista.", soloMandante: true },
   "HP-14": { title: "Sistema de Gestión de la Seguridad y Salud en el Trabajo de la faena", objetivo: "Organizar la gestión preventiva de toda la faena cuando la dotación total supera los 50 trabajadores.", referencia: "Ley 16.744, art. 66 bis; DS 76 (2006)", registros: "Documento del sistema, registro de contratistas y seguimiento.", soloMandante: true },
 };
+const homologacionItem = (code: string): DraftInput["item"] => {
+  const h = HOMOLOGACION[code];
+  return { originalText: h.title, explanatoryText: h.objetivo, expectedEvidence: h.registros, legalReference: h.referencia, requirement: { code } };
+};
+
 /** Código de los documentos a medida (el prevencionista escribe el nombre). */
 export const A_MEDIDA = "AM";
 
@@ -363,8 +388,7 @@ export async function addDocument(ctx: AccessContext, requestId: string, code: s
     item = { ...v, requirement: { code } };
     requirementVersionId = v.id;
   } else if (HOMOLOGACION[code]) {
-    const h = HOMOLOGACION[code];
-    item = { originalText: h.title, explanatoryText: h.objetivo, expectedEvidence: h.registros, legalReference: h.referencia, requirement: { code } };
+    item = homologacionItem(code);
   } else if (code === A_MEDIDA) {
     const title = clip(customTitle, 200);
     if (title.length < 5) throw new ValidationError("Escribe el nombre del documento a medida.");
@@ -623,6 +647,7 @@ const antecedentes = (need: string, answers: RequestAnswers) => [
   "",
   "ANTECEDENTES ENTREGADOS POR EL CLIENTE",
   `Necesidad: ${need}`,
+  ...(answers.motivos?.length ? [`Para qué lo necesita: ${answers.motivos.map((m) => MOTIVOS[m]).join("; ")}`] : []),
   ...(answers.inicio ? [`Inicio estimado: ${answers.inicio}`] : []),
   ...(answers.trabajadores ? [`Trabajadores en la faena: ${answers.trabajadores}`] : []),
   ...(answers.tareasCriticas ? [`Tareas críticas declaradas: ${answers.tareasCriticas}`] : []),
@@ -673,12 +698,7 @@ export function buildDraft({ org, need, answers, item }: DraftInput) {
     "",
     "5. REGISTROS Y RESPALDO",
     item.expectedEvidence || fill(null, "registros que deben quedar como respaldo"),
-    "",
-    "ANTECEDENTES ENTREGADOS POR EL CLIENTE",
-    `Necesidad: ${need}`,
-    ...(answers.inicio ? [`Inicio estimado: ${answers.inicio}`] : []),
-    ...(answers.trabajadores ? [`Trabajadores en la faena: ${answers.trabajadores}`] : []),
-    ...(answers.tareasCriticas ? [`Tareas críticas declaradas: ${answers.tareasCriticas}`] : []),
+    ...antecedentes(need, answers),
     ...(answers.comentarios ? [`Comentarios del cliente: ${answers.comentarios}`] : []),
   ].join("\n");
 }

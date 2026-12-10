@@ -8,6 +8,7 @@ import { ValidationError } from "@/server/company";
 import { clientReply, submitRequest } from "@/server/service";
 import { parseTri } from "@/components/fields";
 import { parseMutual } from "@/lib/mutual";
+import { parseMotivos } from "@/lib/motivos";
 import type { FormState } from "@/components/action-form";
 
 const text = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -31,6 +32,7 @@ export async function submitRequestAction(_: FormState, fd: FormData): Promise<F
         trabajadores: text(fd, "trabajadores"),
         tareasCriticas: text(fd, "tareasCriticas"),
         comentarios: text(fd, "comentarios"),
+        motivos: parseMotivos(fd.getAll("motivos")),
       },
       // Solo los datos que se preguntan aquí; el resto del perfil de la empresa no se toca.
       profile: {
