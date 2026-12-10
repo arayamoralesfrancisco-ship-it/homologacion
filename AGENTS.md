@@ -15,3 +15,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Reglas del producto (decididas por el dueño)
+
+- **Nosotros creamos todos los documentos.** Nunca exigir al cliente una «carpeta de arranque» ni documentos propios: cada solicitud genera todos los documentos que le corresponden, aunque el cliente haya subido alguno. No usar la expresión «carpeta de arranque» ni «lo que te falta».
+- El cliente nunca ve el borrador: el prevencionista descarga el Word, lo completa y firma, adjunta el Word o PDF firmado y lo entrega.
+- Todo ocurre dentro de la aplicación (avisos en la app, sin correos).

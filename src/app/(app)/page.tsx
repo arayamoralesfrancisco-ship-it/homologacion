@@ -95,7 +95,7 @@ export default async function InicioPage({ searchParams }: PageProps<"/">) {
     <div className="space-y-10">
       {welcome && (
         <Alert tone="ok" title="¡Tu cuenta está lista!">
-          Empieza pidiendo tus documentos: te haremos unas preguntas simples y tu prevencionista preparará lo que te falta.
+          Empieza pidiendo tus documentos: te haremos unas preguntas simples y tu prevencionista creará todos tus documentos.
         </Alert>
       )}
       <header className="space-y-2">
@@ -110,12 +110,8 @@ export default async function InicioPage({ searchParams }: PageProps<"/">) {
           href="/solicitudes/nueva"
           icon={FilePlus2}
           palette="esmeralda"
-          title={isMandante ? "Pedir mis documentos" : "Pedir mi carpeta de arranque"}
-          description={
-            isMandante
-              ? "Responde unas preguntas simples y tu prevencionista prepara lo que te falta."
-              : "Los documentos de prevención que te pide el mandante para entrar a trabajar. Respondes unas preguntas y tu prevencionista los prepara y firma."
-          }
+          title="Pedir mis documentos"
+          description="Respondes unas preguntas simples y tu prevencionista crea y firma todos tus documentos. No necesitas tener nada preparado."
         />
       )}
 

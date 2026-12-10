@@ -99,11 +99,8 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
   const book = await getChecklist(ctx, checklistId);
   if (!book) throw new AccessDenied();
 
-  const missing = book.items.filter((i) => {
-    // Falta si corresponde (o está por confirmar) y la empresa no tiene un documento vigente cargado.
-    const hasDocument = i.evidence?.versions.some((v) => v.status === "VIGENTE");
-    return !hasDocument && i.applicability !== "NO_APLICA";
-  });
+  // Nosotros creamos todos los documentos: no se exige ni se descuenta lo que el cliente haya subido.
+  const missing = book.items.filter((i) => i.applicability !== "NO_APLICA");
   // Lo que el equipo ya tiene en revisión o ya entregó a esta empresa no se vuelve a preparar.
   const existing = await db.serviceDocument.findMany({ where: { organizationId: input.organizationId }, select: { code: true }, distinct: ["code"] });
   const already = new Set(existing.map((d) => d.code));

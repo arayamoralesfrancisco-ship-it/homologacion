@@ -149,7 +149,7 @@ export function RequestWizard({ organizationId, type, profile }: WizardProps) {
         <Labeled label="¿Qué tareas harán?" hint="Ejemplo: trabajo en altura, soldadura, manejo de camiones.">
           <textarea name="tareasCriticas" rows={3} className={inputClass} />
         </Labeled>
-        <Labeled label="¿Algo más que quieras contarnos?" hint="Opcional. Por ejemplo: es urgente, el mandante pide algo especial, o ya tienes algunos documentos.">
+        <Labeled label="¿Algo más que quieras contarnos?" hint="Opcional. Por ejemplo: es urgente o el mandante pide algo especial.">
           <textarea name="comentarios" rows={4} maxLength={2000} className={`${inputClass} text-lg`} />
         </Labeled>
       </Step>
@@ -164,7 +164,7 @@ export function RequestWizard({ organizationId, type, profile }: WizardProps) {
           ))}
         </dl>
         <p className="rounded-2xl bg-sky-50 p-4 text-base text-sky-900">
-          Al enviar, preparamos los documentos que te faltan y un profesional de nuestro equipo los revisa antes de entregártelos. Te avisaremos por la app.
+          Al enviar, tu prevencionista crea todos tus documentos, los firma y te los entrega aquí. Te avisaremos por la app.
         </p>
       </Step>
 

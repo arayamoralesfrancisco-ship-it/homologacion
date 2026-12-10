@@ -26,7 +26,7 @@ export default async function SolicitudesPage() {
       <PageHeader title="Todo lo que he pedido" description="Cada solicitud y en qué va." actions={requests.length > 0 && newButton} />
       {requests.length === 0 ? (
         <EmptyState icon={ClipboardList} title="Aún no nos has pedido nada" action={newButton}>
-          <p>Cuéntanos qué necesitas, respondes unas preguntas simples y tu prevencionista prepara los documentos que te faltan.</p>
+          <p>Cuéntanos qué necesitas, respondes unas preguntas simples y tu prevencionista crea todos tus documentos.</p>
         </EmptyState>
       ) : (
         <ul className="space-y-4">
