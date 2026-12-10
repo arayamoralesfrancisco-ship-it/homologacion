@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getPasswordReset } from "@/server/admin";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/fields";
@@ -16,7 +17,7 @@ export default async function RestablecerPage({ params }: PageProps<"/restablece
         {!r ? (
           <>
             <h1 className="text-xl font-semibold">Enlace no válido</h1>
-            <p className="mt-2 text-sm text-slate-600">El enlace venció o ya se usó. Pide uno nuevo al administrador de tu empresa.</p>
+            <p className="mt-2 text-sm text-slate-600">El enlace venció o ya se usó. Pide uno nuevo en <Link href="/recuperar" className="underline">¿Olvidaste tu contraseña?</Link></p>
           </>
         ) : (
           <>

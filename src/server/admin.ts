@@ -7,6 +7,7 @@ import { newToken, sha256 } from "./crypto";
 import { hashPassword, passwordProblem, verifyPassword } from "./auth/password";
 import { normalizeEmail } from "./auth/login";
 import { normalizeRut } from "@/lib/rut";
+import { appUrl, sendMail } from "./mail";
 import type { MemberRole, OrganizationKind, RelationshipStatus } from "@/generated/prisma/client";
 
 /**
@@ -14,7 +15,7 @@ import type { MemberRole, OrganizationKind, RelationshipStatus } from "@/generat
  * - El administrador de una organización gestiona sus miembros e invitaciones.
  * - El administrador de la plataforma crea organizaciones y vínculos mandante–contratista.
  * - Los enlaces (invitación, restablecimiento) se muestran UNA vez al administrador para que los entregue;
- *   en la base solo queda su huella. Mientras no haya proveedor de correo, no se envían por email.
+ *   en la base solo queda su huella. "¿Olvidaste tu contraseña?" envía el enlace por correo (ver mail.ts).
  */
 
 export const INVITATION_TTL_MS = 7 * 24 * 3600 * 1000;
@@ -180,6 +181,48 @@ export async function createPasswordReset(ctx: AccessContext, userId: string) {
   await db.passwordReset.create({ data: { tokenHash: sha256(token), userId, createdById: ctx.userId, expiresAt: new Date(Date.now() + RESET_TTL_MS) } });
   await audit({ action: "PASSWORD_RESET_CREATED", actorUserId: ctx.userId, entityType: "user", entityId: userId });
   return { token };
+}
+
+export const MAX_RESET_REQUESTS_PER_HOUR = 5;
+
+/**
+ * "¿Olvidaste tu contraseña?": la propia persona pide el enlace y le llega por correo.
+ * Responde siempre igual (no revela qué correos existen) y limita pedidos por conexión y por cuenta.
+ * Devuelve el token solo para pruebas; nunca se muestra en pantalla.
+ */
+export async function requestPasswordReset(rawEmail: string, ip: string | null, now = new Date()) {
+  const hourAgo = new Date(now.getTime() - 3600_000);
+  if (ip && (await db.auditLog.count({ where: { action: "PASSWORD_RESET_REQUESTED", ip, createdAt: { gt: hourAgo } } })) >= MAX_RESET_REQUESTS_PER_HOUR) return null;
+  const user = await db.user.findUnique({ where: { email: normalizeEmail(rawEmail) }, select: { id: true, email: true, name: true, active: true } });
+  await audit({ action: "PASSWORD_RESET_REQUESTED", actorUserId: user?.id ?? null, entityType: "user", entityId: user?.id, ip });
+  if (!user?.active) return null;
+  if ((await db.passwordReset.count({ where: { userId: user.id, createdById: user.id, createdAt: { gt: hourAgo } } })) >= 3) return null;
+
+  const token = newToken();
+  await db.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: now } });
+  await db.passwordReset.create({ data: { tokenHash: sha256(token), userId: user.id, createdById: user.id, expiresAt: new Date(now.getTime() + RESET_TTL_MS) } });
+  const link = `${appUrl()}/restablecer/${token}`;
+  try {
+    await sendMail({
+      to: user.email,
+      subject: "Crea tu contraseña nueva · Homologa Prevención",
+      text: `Hola ${user.name}:\n\nPediste crear una contraseña nueva. Abre este enlace (dura 1 hora y sirve una sola vez):\n${link}\n\nSi no fuiste tú, ignora este correo: tu contraseña no cambia.`,
+      html: resetEmailHtml(user.name, link),
+    });
+  } catch (e) {
+    console.error("[mail] no se pudo enviar el enlace de contraseña", e);
+  }
+  return { token };
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function resetEmailHtml(name: string, link: string) {
+  return `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0f2544">
+<h1 style="font-size:24px">Hola ${esc(name)}</h1>
+<p style="font-size:17px">Pediste crear una contraseña nueva para Homologa Prevención.</p>
+<p style="text-align:center;margin:32px 0"><a href="${esc(link)}" style="background:#00b871;color:#0f2544;font-weight:bold;font-size:18px;padding:16px 28px;border-radius:14px;text-decoration:none;display:inline-block">CREAR CONTRASEÑA NUEVA</a></p>
+<p style="font-size:15px;color:#475569">El enlace dura 1 hora y sirve una sola vez. Si no fuiste tú, ignora este correo: tu contraseña no cambia.</p>
+</div>`;
 }
 
 export async function getPasswordReset(token: string) {

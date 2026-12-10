@@ -16,6 +16,7 @@ import {
   listAudit,
   removeMember,
   redeemPasswordReset,
+  requestPasswordReset,
 } from "@/server/admin";
 import { buildScenario, PASSWORD } from "./fixtures";
 
@@ -100,6 +101,21 @@ describe("Restablecer contraseña", () => {
     expect(await validateSession(session.token)).toBeNull();
     await expect(redeemPasswordReset(token, NEW_PW + "x")).rejects.toBeInstanceOf(ValidationError);
     expect((await login("eval@a.cl", NEW_PW, null)).ok).toBe(true);
+  });
+
+  it("¿Olvidaste tu contraseña?: la persona pide su enlace, sin revelar qué correos existen y con límite", async () => {
+    expect(await requestPasswordReset("nadie@x.cl", "9.9.9.9")).toBeNull();
+    const r = await requestPasswordReset(" EVAL@a.cl ", "1.1.1.1");
+    await redeemPasswordReset(r!.token, NEW_PW);
+    expect((await login("eval@a.cl", NEW_PW, null)).ok).toBe(true);
+    // Máximo 3 enlaces por cuenta y por hora (ya usó 1).
+    expect(await requestPasswordReset("eval@a.cl", "2.2.2.2")).not.toBeNull();
+    expect(await requestPasswordReset("eval@a.cl", "3.3.3.3")).not.toBeNull();
+    expect(await requestPasswordReset("eval@a.cl", "4.4.4.4")).toBeNull();
+    // Máximo 5 pedidos por conexión y por hora.
+    for (let i = 0; i < 4; i++) await requestPasswordReset(`otro${i}@x.cl`, "5.5.5.5");
+    expect(await requestPasswordReset("admin@a.cl", "5.5.5.5")).not.toBeNull();
+    expect(await requestPasswordReset("admin@a.cl", "5.5.5.5")).toBeNull();
   });
 });
 

@@ -30,8 +30,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </div>
       )}
       <LoginForm />
-      <p className="mt-4 text-center text-sm text-slate-600">
-        ¿Olvidaste tu contraseña? Pide al administrador de tu empresa un enlace para crear una nueva.
+      <p className="mt-4 text-center">
+        <Link href="/recuperar" className="text-base font-semibold text-slate-700 underline">¿Olvidaste tu contraseña?</Link>
       </p>
       <p className="mt-6 flex justify-center gap-4 border-t border-borde pt-4 text-sm text-slate-500">
         <Link href="/precios" className="hover:underline">Precios</Link>

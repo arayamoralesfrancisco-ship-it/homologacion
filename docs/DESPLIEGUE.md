@@ -30,6 +30,9 @@ Guía paso a paso. Los pasos marcados **(dueño)** requieren tu cuenta. Nunca pe
 | `PAYMENT_WEBHOOK_SECRET` | Clave aleatoria: `openssl rand -hex 32` |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Avisos emergentes: `npx web-push generate-vapid-keys` (opcional; sin ellas solo hay campanita) |
 | `VAPID_SUBJECT` | `mailto:` de contacto, p. ej. `mailto:soporte@tu-dominio.cl` |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | Correo de «¿Olvidaste tu contraseña?». Gmail: `smtp.gmail.com`, 465, la cuenta y una contraseña de aplicación. Resend: `smtp.resend.com`, 465, `resend`, la API key. Sin ellas el correo no sale |
+| `MAIL_FROM` | Remitente, p. ej. `Homologa Prevención <no-responder@tu-dominio.cl>` (con Gmail, opcional) |
+| `APP_URL` | Dirección pública para los enlaces del correo (opcional en Vercel: usa el dominio de producción) |
 | `S3_ENDPOINT` | Endpoint de Supabase Storage |
 | `S3_REGION` | Región que muestra Supabase |
 | `S3_BUCKET` | `documentos` |

@@ -85,6 +85,7 @@ export const auditActionLabel: Record<string, string> = {
   ORGANIZATION_CREATED: "Creó una empresa",
   PASSWORD_CHANGED: "Cambió su contraseña",
   PASSWORD_RESET_CREATED: "Creó un enlace para nueva contraseña",
+  PASSWORD_RESET_REQUESTED: "Pidió un enlace para nueva contraseña",
   PASSWORD_RESET_USED: "Definió una contraseña nueva con un enlace",
   RELATIONSHIP_CREATED: "Vinculó una mandante y una contratista",
   RELATIONSHIP_STATUS_CHANGED: "Cambió el estado de un vínculo",
