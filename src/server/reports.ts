@@ -119,7 +119,7 @@ export function toCsv(t: Table) {
 
 export async function toXlsx(t: Table, title: string) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Homologación";
+  wb.creator = "Homologa Prevención";
   const ws = wb.addWorksheet(title.slice(0, 31));
   ws.addRow(t.columns).font = { bold: true };
   for (const r of t.rows) ws.addRow(r.map(safeCell));
@@ -135,7 +135,7 @@ export async function toXlsx(t: Table, title: string) {
 export async function toPdf(t: Table, title: string, subtitle: string) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);
-  pdf.setCreator("Homologación");
+  pdf.setCreator("Homologa Prevención");
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const clean = (v: string) => v.replace(/[^\x20-\x7E\xA0-\xFF]/g, (c) => ({ "–": "-", "—": "-", "“": '"', "”": '"', "‘": "'", "’": "'", "…": "..." })[c] ?? "?");

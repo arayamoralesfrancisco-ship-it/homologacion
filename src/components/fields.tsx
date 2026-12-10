@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-const input = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 focus:border-slate-900 focus:outline-none";
+export const inputClass = "mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 focus:border-marino focus:outline-none";
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -13,11 +13,11 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={input} />;
+  return <input {...props} className={inputClass} />;
 }
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={input} />;
+  return <select {...props} className={inputClass} />;
 }
 
 /** Pregunta Sí / No / No sé. «No sé» deja el dato vacío y el requisito queda en revisión. */

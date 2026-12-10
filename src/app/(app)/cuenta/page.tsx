@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/page-header";
 import QRCode from "qrcode";
 import { requireAccess, isAdmin } from "@/server/auth/current";
 import { db } from "@/server/db";
@@ -41,10 +42,7 @@ export default async function CuentaPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Mi cuenta</h1>
-        <p className="text-slate-600">{u.email}</p>
-      </div>
+      <PageHeader title="Mi perfil" description={u.email} />
 
       {required && (
         <p

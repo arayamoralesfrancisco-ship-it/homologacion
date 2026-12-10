@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
+import { inputClass } from "@/components/fields";
+import { buttonClass } from "@/components/ui/button";
 import { loginAction, type LoginState } from "./actions";
 
 export function LoginForm() {
@@ -15,7 +17,7 @@ export function LoginForm() {
           autoComplete="email"
           required
           defaultValue={state.email}
-          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 focus:border-slate-900 focus:outline-none"
+          className={inputClass}
         />
       </label>
       <label className="block">
@@ -25,7 +27,7 @@ export function LoginForm() {
           type="password"
           autoComplete="current-password"
           required
-          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 focus:border-slate-900 focus:outline-none"
+          className={inputClass}
         />
       </label>
       {state.error && (
@@ -36,7 +38,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-lg bg-slate-900 px-4 py-2.5 font-medium text-white disabled:opacity-60"
+        className={`${buttonClass.primary} w-full`}
       >
         {pending ? "Ingresando…" : "Ingresar"}
       </button>

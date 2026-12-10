@@ -18,7 +18,7 @@ export default async function ContratoPage({
         href="/contratos"
         className="text-sm text-slate-500 hover:underline"
       >
-        ← Mis contratos
+        ← Faenas y servicios
       </Link>
       <div>
         <h1 className="text-2xl font-semibold">{contract.title}</h1>

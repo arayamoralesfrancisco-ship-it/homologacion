@@ -26,7 +26,7 @@ export default async function HomologacionPage({
         href="/mi-empresa"
         className="text-sm text-slate-500 hover:underline"
       >
-        ← Mi empresa
+        ← Mi organización
       </Link>
       <div>
         <h1 className="text-2xl font-semibold">
@@ -43,7 +43,7 @@ export default async function HomologacionPage({
       {!sharesCompanyBook && (
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
           {isContratista
-            ? "Aún no autorizas a esta mandante a ver tus documentos legales. Hazlo en «Mi empresa» para que pueda evaluarte."
+            ? "Aún no autorizas a esta mandante a ver tus documentos legales. Hazlo en «Mi organización» para que pueda evaluarte."
             : "La empresa aún no comparte sus documentos legales contigo. Sin ellos no se puede homologar."}
         </p>
       )}

@@ -1,3 +1,6 @@
+import { Building2 } from "lucide-react";
+import { EmptyState } from "@/components/ui/cards";
+import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { requireAccess } from "@/server/auth/current";
 import { getCompanyProfile } from "@/server/workers";
@@ -131,7 +134,13 @@ export default async function MiEmpresaPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">Mi empresa</h1>
+      <PageHeader title="Mi organización" description="Los datos de tu organización, sus vínculos con mandantes o contratistas y las personas que la administran." />
+
+      {orgs.length === 0 && (
+        <EmptyState icon={Building2} title="Tu cuenta aún no está asociada a una organización">
+          <p>Cuando un administrador te invite, aquí verás los datos de tu organización, sus faenas y sus vínculos.</p>
+        </EmptyState>
+      )}
 
       {orgs.map((org) => {
         const role = ctx.memberships.find(

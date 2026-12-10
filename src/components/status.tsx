@@ -1,47 +1,36 @@
 import { habilitationLabel, itemStatusLabel, formatDate } from "./labels";
 import { ActionForm, type FormState } from "./action-form";
 import { Field, Select } from "./fields";
+import { StatusPill, type Tone } from "./ui/status-pill";
 
 type ItemStatus = keyof typeof itemStatusLabel;
 type Hab = keyof typeof habilitationLabel;
 
-// El estado se reconoce por texto e ícono, no solo por color.
-const itemStyle: Record<ItemStatus, [string, string]> = {
-  NO_CORRESPONDE: ["–", "bg-slate-100 text-slate-600"],
-  POR_CONFIRMAR: ["?", "bg-amber-50 text-amber-800"],
-  FALTA: ["○", "bg-slate-100 text-slate-800"],
-  VENCIDO: ["!", "bg-red-50 text-red-800"],
-  EN_REVISION: ["…", "bg-sky-50 text-sky-800"],
-  APROBADO: ["✓", "bg-emerald-50 text-emerald-800"],
-  OBSERVADO: ["!", "bg-amber-50 text-amber-900"],
-  RECHAZADO: ["✕", "bg-red-50 text-red-800"],
+// El estado se reconoce por texto e ícono, no solo por color (ver components/ui/status-pill).
+const itemTone: Record<ItemStatus, Tone> = {
+  NO_CORRESPONDE: "neutral",
+  POR_CONFIRMAR: "warn",
+  FALTA: "neutral",
+  VENCIDO: "danger",
+  EN_REVISION: "info",
+  APROBADO: "ok",
+  OBSERVADO: "warn",
+  RECHAZADO: "danger",
 };
 
 export function ItemStatusBadge({ status }: { status: ItemStatus }) {
-  const [icon, cls] = itemStyle[status];
-  return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${cls}`}>
-      <span aria-hidden>{icon}</span>
-      {itemStatusLabel[status]}
-    </span>
-  );
+  return <StatusPill tone={itemTone[status]}>{itemStatusLabel[status]}</StatusPill>;
 }
 
-const habStyle: Record<Hab, [string, string]> = {
-  HABILITADO: ["✓", "bg-emerald-50 text-emerald-800 border-emerald-200"],
-  NO_HABILITADO: ["✕", "bg-red-50 text-red-800 border-red-200"],
-  SIN_DECISION: ["○", "bg-slate-50 text-slate-700 border-slate-200"],
-  REQUIERE_REVISION: ["!", "bg-amber-50 text-amber-900 border-amber-200"],
+const habTone: Record<Hab, Tone> = {
+  HABILITADO: "ok",
+  NO_HABILITADO: "danger",
+  SIN_DECISION: "neutral",
+  REQUIERE_REVISION: "warn",
 };
 
 export function HabilitationBadge({ state }: { state: Hab }) {
-  const [icon, cls] = habStyle[state];
-  return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${cls}`}>
-      <span aria-hidden>{icon}</span>
-      {habilitationLabel[state]}
-    </span>
-  );
+  return <StatusPill tone={habTone[state]}>{habilitationLabel[state]}</StatusPill>;
 }
 
 type Summary = Record<ItemStatus, number> & { total: number; complete: boolean };

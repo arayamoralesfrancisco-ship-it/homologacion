@@ -5,7 +5,7 @@ import { Field } from "@/components/fields";
 import { roleLabel } from "@/components/labels";
 import { acceptInvitationAction } from "../actions";
 
-export const metadata: Metadata = { title: "Invitación · Homologación", referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Invitación · Homologa Prevención", referrer: "no-referrer" };
 const input = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2";
 
 export default async function InvitacionPage({ params }: PageProps<"/invitacion/[token]">) {

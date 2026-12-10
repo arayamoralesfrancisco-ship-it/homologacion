@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Logo } from "@/components/ui/logo";
+import { buttonClass } from "@/components/ui/button";
 
 const PUBLIC_LINKS = [
   { href: "/precios", label: "Precios" },
@@ -15,12 +17,12 @@ export default function PublicoLayout({
     <div className="flex min-h-dvh flex-col bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-          <Link href="/" className="font-semibold text-slate-900">
-            Homologación
+          <Link href="/" aria-label="Homologa Prevención, ir al inicio">
+            <Logo />
           </Link>
           <Link
             href="/login"
-            className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white"
+            className={buttonClass.primary}
           >
             Ingresar
           </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClass } from "./ui/button";
 import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
 
 export type FormState = { error?: string; ok?: string };
@@ -55,7 +56,7 @@ export function ActionForm({
           {state.ok}
         </p>
       )}
-      <button type="submit" disabled={pending} className="rounded-lg bg-slate-900 px-4 py-2.5 font-medium text-white disabled:opacity-60">
+      <button type="submit" disabled={pending} className={buttonClass.primary}>
         {pending ? pendingLabel : submitLabel}
       </button>
     </form>

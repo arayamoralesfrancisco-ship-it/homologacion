@@ -9,7 +9,7 @@ export default async function ContratosPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Mis contratos</h1>
+      <h1 className="text-2xl font-semibold">Faenas y servicios</h1>
       {contracts.length === 0 ? (
         <p className="text-slate-600">
           Todavía no hay contratos asociados a tu empresa.

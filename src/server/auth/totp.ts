@@ -60,6 +60,6 @@ export function verifyTotp(secret: string, code: string, lastStep: number | null
   return null;
 }
 
-export function otpauthUri(secret: string, account: string, issuer = "Homologación") {
+export function otpauthUri(secret: string, account: string, issuer = "Homologa Prevención") {
   return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }

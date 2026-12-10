@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/fields";
 import { resetPasswordAction } from "../../invitacion/actions";
 
-export const metadata: Metadata = { title: "Nueva contraseña · Homologación", referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Nueva contraseña · Homologa Prevención", referrer: "no-referrer" };
 const input = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2";
 
 export default async function RestablecerPage({ params }: PageProps<"/restablecer/[token]">) {

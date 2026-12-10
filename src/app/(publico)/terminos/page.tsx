@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { DraftNotice } from "@/components/draft-notice";
 
-export const metadata: Metadata = { title: "Términos · Homologación" };
+export const metadata: Metadata = { title: "Términos · Homologa Prevención" };
 
 export default function TerminosPage() {
   return (

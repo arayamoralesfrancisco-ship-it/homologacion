@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PLANS, type PlanCode } from "@/server/billing";
 import { DemoBanner } from "@/components/demo-banner";
 
-export const metadata: Metadata = { title: "Precios · Homologación" };
+export const metadata: Metadata = { title: "Precios · Homologa Prevención" };
 
 const clp = (n: number) =>
   new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP" }).format(

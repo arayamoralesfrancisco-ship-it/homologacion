@@ -1,5 +1,33 @@
 @import "tailwindcss";
 
+/* Sistema de diseño Homologa Prevención. Detalle y reglas de uso: docs/sistema-diseno.md */
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@theme {
+  /* Marca */
+  --color-marino: #0f2544;
+  --color-marino-700: #1a3a66;
+  --color-esmeralda: #00b871;
+  --color-ambar: #f59e0b;
+  --color-coral: #ef4444;
+  --color-cielo: #0284c7;
+  --color-fondo: #f8fafc;
+  --color-superficie: #ffffff;
+  --color-borde: #e2e8f0;
+
+  /* Las ~50 pantallas existentes usan slate-900 como color principal: así heredan el marino sin reescribirlas. */
+  --color-slate-900: #0f2544;
+}
+
+/* Foco siempre visible al navegar con teclado. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-cielo);
+  outline-offset: 2px;
+}
+
+/* Números alineados en tablas y contadores. */
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
