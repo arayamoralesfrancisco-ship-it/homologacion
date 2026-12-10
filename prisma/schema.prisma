@@ -1116,3 +1116,15 @@ model PushSubscription {
   @@index([userId])
   @@map("push_subscriptions")
 }
+
+/// Archivos guardados dentro de la base de datos (São Paulo) mientras no haya bucket S3 con claves.
+/// Solo se agregan: un archivo nunca se modifica ni se borra.
+model StoredFile {
+  key         String   @id
+  data        Bytes
+  contentType String   @map("content_type")
+  sizeBytes   Int      @map("size_bytes")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("stored_files")
+}

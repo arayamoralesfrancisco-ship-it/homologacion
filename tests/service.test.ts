@@ -7,6 +7,7 @@ import { ValidationError } from "@/server/workers";
 import { MAX_REGISTRATIONS_PER_IP_HOUR, registerAccount } from "@/server/registration";
 import { renderTemplate } from "@/server/templates";
 import { draftDocx } from "@/server/draft-docx";
+import { DbStorage } from "@/server/storage";
 import {
   GENERABLE,
   MISSING,
@@ -153,6 +154,15 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     expect(detectSignedType(Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("word/document.xml")]))?.label).toBe("Word");
     expect(detectSignedType(Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("xl/workbook.xml")]))).toBeNull();
     expect(detectSignedType(Buffer.from("hola"))).toBeNull();
+  });
+
+  it("los archivos guardados en la base de datos se leen iguales y nunca se sobrescriben ni se borran", async () => {
+    const st = new DbStorage();
+    await st.put("prueba/a.pdf", Buffer.from("%PDF-1.4 original"), "application/pdf");
+    expect((await st.get("prueba/a.pdf")).toString()).toBe("%PDF-1.4 original");
+    await expect(st.put("prueba/a.pdf", Buffer.from("otro"), "application/pdf")).rejects.toThrow();
+    await expect(db.storedFile.deleteMany({})).rejects.toThrow();
+    await expect(st.get("no/existe")).rejects.toThrow("no encontrado");
   });
 
   it("el borrador en Word es un .docx válido con lo pendiente resaltado", async () => {

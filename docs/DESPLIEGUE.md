@@ -38,6 +38,8 @@ Guía paso a paso. Los pasos marcados **(dueño)** requieren tu cuenta. Nunca pe
 | `S3_BUCKET` | `documentos` |
 | `S3_ACCESS_KEY_ID` | Clave de acceso S3 |
 | `S3_SECRET_ACCESS_KEY` | Secreto de acceso S3 |
+
+Sin `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY`, los archivos se guardan dentro de la base de datos (tabla `stored_files`, solo inserción). Sirve para empezar; el plan gratuito de Supabase tiene 500 MB en total. Al acercarse al límite, configurar las claves (Supabase → Storage → S3 Connection → New access key) y migrar los archivos.
 | `AI_PROVIDER` | Vacío (desactivada) o `demo` |
 
 **Equipo (prevencionista y abogado):** cada integrante se crea con

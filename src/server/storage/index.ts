@@ -2,11 +2,13 @@ import "server-only";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { db } from "../db";
 
 /**
  * Almacenamiento PRIVADO de documentos.
  * - Desarrollo: carpeta local (.storage/), fuera de /public.
- * - Producción: bucket privado compatible con S3 (p. ej. Supabase Storage o Cloudflare R2).
+ * - Producción: bucket privado compatible con S3 (p. ej. Supabase Storage) si tiene sus claves;
+ *   si no, dentro de la propia base de datos (tabla stored_files).
  * Ningún archivo tiene URL pública: siempre se descarga a través de la aplicación, que autoriza.
  */
 export interface Storage {
@@ -59,14 +61,27 @@ class S3Storage implements Storage {
   }
 }
 
+// shortcut: los archivos viven en Postgres (plan gratuito de Supabase: 500 MB en total); al acercarse al límite, configurar S3_ACCESS_KEY_ID/S3_SECRET_ACCESS_KEY y migrar.
+export class DbStorage implements Storage {
+  async put(key: string, data: Buffer, contentType: string) {
+    await db.storedFile.create({ data: { key, data: new Uint8Array(data), contentType, sizeBytes: data.length } }); // la clave es única: nunca sobrescribe
+  }
+  async get(key: string) {
+    const f = await db.storedFile.findUnique({ where: { key }, select: { data: true } });
+    if (!f) throw new Error("Archivo no encontrado en el almacenamiento");
+    return Buffer.from(f.data);
+  }
+}
+
 let instance: Storage | null = null;
 
 export function getStorage(): Storage {
   if (instance) return instance;
-  if (process.env.S3_BUCKET) {
+  if (process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY) {
     instance = new S3Storage(process.env.S3_BUCKET);
+  } else if (process.env.VERCEL || process.env.STORAGE === "db") {
+    instance = new DbStorage();
   } else {
-    if (process.env.VERCEL) throw new Error("Falta configurar el almacenamiento privado (S3_BUCKET) en producción.");
     instance = new LocalStorage(process.env.STORAGE_DIR ?? path.join(process.cwd(), ".storage"));
   }
   return instance;
