@@ -99,7 +99,10 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
     const hasDocument = i.evidence?.versions.some((v) => v.status === "VIGENTE");
     return !hasDocument && i.applicability !== "NO_APLICA";
   });
-  const toGenerate = missing.filter((i) => GENERABLE[i.requirementVersion.requirement.code]);
+  // Lo que el equipo ya tiene en revisión o ya entregó a esta empresa no se vuelve a preparar.
+  const existing = await db.serviceDocument.findMany({ where: { organizationId: input.organizationId }, select: { code: true }, distinct: ["code"] });
+  const already = new Set(existing.map((d) => d.code));
+  const toGenerate = missing.filter((i) => GENERABLE[i.requirementVersion.requirement.code] && !already.has(i.requirementVersion.requirement.code));
   const toConfirm = missing.filter((i) => i.applicability === "REVISION").map((i) => i.requirementVersion.requirement.code);
 
   const org = await db.organization.findUniqueOrThrow({ where: { id: input.organizationId }, include: { companyProfile: true } });

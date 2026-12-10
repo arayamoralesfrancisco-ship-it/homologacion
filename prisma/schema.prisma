@@ -236,6 +236,7 @@ model AuditLog {
   @@index([actorUserId, createdAt])
   @@index([organizationId, createdAt])
   @@index([action, entityId, createdAt])
+  @@index([action, ip, createdAt])
   @@map("audit_logs")
 }
 

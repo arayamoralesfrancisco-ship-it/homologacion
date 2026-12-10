@@ -100,6 +100,15 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     expect(await db.notification.count({ where: { userId: prevencionista.id, kind: "EQUIPO" } })).toBe(1);
   });
 
+  it("una segunda solicitud no repite documentos que el equipo ya tiene o ya entregó", async () => {
+    const first = await submit();
+    const n = await db.serviceDocument.count({ where: { requestId: first } });
+    expect(n).toBeGreaterThan(0);
+    const second = await submit();
+    expect(await db.serviceDocument.count({ where: { requestId: second } })).toBe(0);
+    expect(await db.serviceDocument.count({ where: { organizationId: s.orgs.contratistaX.id } })).toBe(n);
+  });
+
   it("una empresa no ve solicitudes de otra; solo el equipo ve la bandeja", async () => {
     const id = await submit();
     expect(await getRequestForClient(await ctx(s.users.adminY.id), id)).toBeNull();

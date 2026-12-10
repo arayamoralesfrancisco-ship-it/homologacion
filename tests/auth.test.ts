@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { login, MAX_FAILED_ATTEMPTS } from "@/server/auth/login";
+import { login, MAX_FAILED_ATTEMPTS, MAX_FAILED_PER_IP } from "@/server/auth/login";
 import { SESSION_TTL_MS, revokeSession, validateSession } from "@/server/auth/session";
 import { PASSWORD, buildScenario } from "./fixtures";
 
@@ -23,6 +23,17 @@ describe("Inicio de sesión", () => {
   it("bloquea el correo tras varios intentos fallidos, incluso con la contraseña correcta", async () => {
     for (let i = 0; i < MAX_FAILED_ATTEMPTS; i++) await login("admin@a.cl", "mala", null);
     expect(await login("admin@a.cl", PASSWORD, null)).toEqual({ ok: false, reason: "locked" });
+  });
+
+  it("un tercero que falla desde otra conexión no deja afuera al dueño de la cuenta", async () => {
+    for (let i = 0; i < MAX_FAILED_ATTEMPTS; i++) await login("admin@a.cl", "mala", "6.6.6.6");
+    expect(await login("admin@a.cl", PASSWORD, "6.6.6.6")).toEqual({ ok: false, reason: "locked" });
+    expect((await login("admin@a.cl", PASSWORD, "1.2.3.4")).ok).toBe(true);
+  });
+
+  it("bloquea una conexión que prueba muchos correos distintos", async () => {
+    for (let i = 0; i < MAX_FAILED_PER_IP; i++) await login(`x${i}@a.cl`, "mala", "6.6.6.6");
+    expect(await login("admin@a.cl", PASSWORD, "6.6.6.6")).toEqual({ ok: false, reason: "locked" });
   });
 
   it("rechaza a usuarios desactivados", async () => {
