@@ -9,18 +9,15 @@ import {
   changeRole,
   createOrganization,
   createPasswordReset,
-  createRelationship,
   inviteMember,
   removeMember,
   revokeInvitation,
-  setRelationshipStatus,
 } from "@/server/admin";
 import { decideCatalogDraft } from "@/server/catalog/service";
 import type { FormState } from "@/components/action-form";
 import type {
   MemberRole,
   OrganizationKind,
-  RelationshipStatus,
 } from "@/generated/prisma/client";
 
 export type LinkState = FormState & { link?: string };
@@ -128,36 +125,6 @@ export async function createOrgAction(
       rut: String(fd.get("rut") ?? ""),
     });
     return { ok: "Empresa creada. Ahora invita a su administrador." };
-  });
-}
-
-export async function createRelationshipAction(
-  _: FormState,
-  fd: FormData,
-): Promise<FormState> {
-  const { ctx } = await requireAccess();
-  return run(async () => {
-    await createRelationship(
-      ctx,
-      String(fd.get("mandanteId")),
-      String(fd.get("contratistaId")),
-    );
-    return { ok: "Vínculo creado." };
-  });
-}
-
-export async function relationshipStatusAction(
-  _: FormState,
-  fd: FormData,
-): Promise<FormState> {
-  const { ctx } = await requireAccess();
-  return run(async () => {
-    await setRelationshipStatus(
-      ctx,
-      String(fd.get("relationshipId")),
-      String(fd.get("status")) as RelationshipStatus,
-    );
-    return { ok: "Estado actualizado." };
   });
 }
 

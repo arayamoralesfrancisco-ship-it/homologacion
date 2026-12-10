@@ -49,20 +49,11 @@ describe("Suscripciones (modo demo)", () => {
     expect(b.id).toBe(a.id);
     await simulateProvider(await ctx(s.users.adminX.id), a.id, "payment.approved");
     await expect(checkoutX()).rejects.toThrow("vigente");
-    // Otra empresa no puede pagar el mismo servicio (doble cobro).
-    await expect(
-      startCheckout(await ctx(s.users.adminA.id), { payerOrgId: s.orgs.mandanteA.id, subscriberOrgId: s.orgs.contratistaX.id, planCode: "CONTRATISTA_BASICO" }),
-    ).rejects.toThrow("otra empresa");
   });
 
-  it("una mandante puede pagar por una contratista vinculada, no por otra", async () => {
+  it("cada empresa paga solo su propio servicio", async () => {
     const ca = await ctx(s.users.adminA.id);
-    const tx = await startCheckout(ca, { payerOrgId: s.orgs.mandanteA.id, subscriberOrgId: s.orgs.contratistaY.id, planCode: "CONTRATISTA_PRO" });
-    const sub = await db.subscription.findUniqueOrThrow({ where: { id: tx.subscriptionId } });
-    expect([sub.payerOrgId, sub.subscriberOrgId]).toEqual([s.orgs.mandanteA.id, s.orgs.contratistaY.id]);
-    await expect(
-      startCheckout(await ctx(s.users.adminB.id), { payerOrgId: s.orgs.mandanteB.id, subscriberOrgId: s.orgs.contratistaY.id, planCode: "CONTRATISTA_PRO" }),
-    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(startCheckout(ca, { payerOrgId: s.orgs.mandanteA.id, subscriberOrgId: s.orgs.contratistaY.id, planCode: "CONTRATISTA_PRO" })).rejects.toBeInstanceOf(AccessDenied);
     await expect(startCheckout(ca, { payerOrgId: s.orgs.mandanteA.id, subscriberOrgId: s.orgs.mandanteA.id, planCode: "CONTRATISTA_PRO" })).rejects.toBeInstanceOf(ValidationError);
     await expect(startCheckout(await ctx(s.users.evaluadorA.id), { payerOrgId: s.orgs.mandanteA.id, subscriberOrgId: s.orgs.mandanteA.id, planCode: "MANDANTE_GESTION" })).rejects.toBeInstanceOf(AccessDenied);
   });

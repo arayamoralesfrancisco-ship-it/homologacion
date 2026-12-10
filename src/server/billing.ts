@@ -80,13 +80,8 @@ export async function startCheckout(ctx: AccessContext, input: { payerOrgId: str
   if (!plan) throw new ValidationError("Elige un plan.");
   const subscriber = await db.organization.findUnique({ where: { id: input.subscriberOrgId } });
   if (!subscriber) throw new AccessDenied();
-  if (input.subscriberOrgId !== input.payerOrgId) {
-    // Una mandante puede pagar el servicio de una contratista vinculada a ella.
-    const rel = await db.contractorRelationship.findUnique({
-      where: { mandanteId_contratistaId: { mandanteId: input.payerOrgId, contratistaId: input.subscriberOrgId } },
-    });
-    if (!rel || rel.status !== "ACTIVA") throw new AccessDenied("Solo puedes pagar por contratistas vinculadas a tu empresa.");
-  }
+  // Cada empresa paga su propio servicio.
+  if (input.subscriberOrgId !== input.payerOrgId) throw new AccessDenied();
   if (plan.audience !== subscriber.kind) throw new ValidationError("Ese plan no corresponde a este tipo de empresa.");
 
   const now = new Date();
@@ -99,7 +94,6 @@ export async function startCheckout(ctx: AccessContext, input: { payerOrgId: str
   let sub = open;
   let periodStart = now;
   if (open) {
-    if (open.payerOrgId !== input.payerOrgId) throw new ValidationError("Esta empresa ya tiene una suscripción pagada por otra empresa. No se cobra dos veces el mismo servicio.");
     if (open.status === "ACTIVA" && open.currentPeriodEnd && open.currentPeriodEnd.getTime() - now.getTime() > RENEWAL_WINDOW_MS) {
       throw new ValidationError("Ya tiene una suscripción vigente. Podrás renovarla 7 días antes de que termine.");
     }

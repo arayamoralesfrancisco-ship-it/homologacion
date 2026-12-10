@@ -187,7 +187,9 @@ export async function clientReply(ctx: AccessContext, requestId: string, text: s
   const body = clip(text, 2000);
   if (body.length < 2) throw new ValidationError("Escribe tu respuesta.");
   await db.serviceMessage.create({ data: { requestId, authorId: ctx.userId, fromTeam: false, text: body } });
-  await db.serviceRequest.update({ where: { id: requestId }, data: { status: r.status === "ENTREGADA" ? "ENTREGADA" : "EN_ELABORACION" } });
+  // Si ya se entregó todo (p. ej. el equipo preguntó algo después de entregar), la solicitud vuelve a «entregada».
+  const done = r.documents.length > 0 && r.documents.every((d) => d.status === "ENTREGADO");
+  await db.serviceRequest.update({ where: { id: requestId }, data: { status: done ? "ENTREGADA" : "EN_ELABORACION" } });
   await db.serviceDocument.updateMany({ where: { requestId, status: "INFORMACION_PENDIENTE" }, data: { status: "EN_REVISION" } });
   await audit({ action: "SERVICE_CLIENT_REPLIED", actorUserId: ctx.userId, organizationId: r.organizationId, entityType: "service_request", entityId: requestId });
   await notifyTeam({
@@ -304,6 +306,70 @@ export async function askClient(ctx: AccessContext, requestId: string, text: str
     roles: ["ORG_ADMIN"],
     kind: "SOLICITUD",
     title: "Te falta información para tu solicitud",
+    body: body.slice(0, 140),
+    href: `/solicitudes/${requestId}`,
+  });
+}
+
+/** Documentos que el profesional puede agregar a mano a una solicitud, con su nombre del catálogo vigente. */
+export async function listGenerable() {
+  const reqs = await db.requirement.findMany({
+    where: { ownerOrganizationId: null, code: { in: Object.keys(GENERABLE) } },
+    orderBy: { code: "asc" },
+    select: { code: true, versions: { where: { status: "APROBADA", validTo: null }, orderBy: { version: "desc" }, take: 1 } },
+  });
+  return reqs.filter((r) => r.versions.length).map((r) => ({ code: r.code, version: r.versions[0] }));
+}
+
+/** El profesional agrega a una solicitud un documento que no se propuso solo (por ejemplo, en un segundo pedido de la empresa). */
+export async function addDocument(ctx: AccessContext, requestId: string, code: string) {
+  await requireTeam(ctx);
+  const reviewerRole = GENERABLE[code];
+  if (!reviewerRole) throw new ValidationError("Elige un documento de la lista.");
+  const r = isUuid(requestId)
+    ? await db.serviceRequest.findUnique({ where: { id: requestId }, include: { organization: { include: { companyProfile: true } }, documents: { select: { code: true } } } })
+    : null;
+  if (!r) throw new AccessDenied();
+  if (r.documents.some((d) => d.code === code)) throw new ValidationError("Ese documento ya está en esta solicitud.");
+  const v = (await listGenerable()).find((g) => g.code === code)?.version;
+  if (!v) throw new ValidationError("Ese documento no está en el catálogo vigente.");
+  const content = buildDraft({ org: r.organization, need: r.need, answers: r.answers as RequestAnswers, item: { ...v, requirement: { code } } });
+  const doc = await db.serviceDocument.create({
+    data: {
+      requestId,
+      organizationId: r.organizationId,
+      requirementVersionId: v.id,
+      code,
+      title: v.originalText,
+      reviewerRole,
+      templateVersion: TEMPLATE_VERSION,
+      versions: { create: { version: 1, content, sha256: sha(content), createdById: ctx.userId } },
+    },
+  });
+  // Una solicitud ya entregada vuelve a estar en curso: hay un documento nuevo por preparar.
+  if (r.status === "ENTREGADA") await db.serviceRequest.update({ where: { id: requestId }, data: { status: "EN_ELABORACION" } });
+  await audit({ action: "SERVICE_DOCUMENT_ADDED", actorUserId: ctx.userId, organizationId: r.organizationId, entityType: "service_document", entityId: doc.id, metadata: { code } });
+  return doc.id;
+}
+
+/** Cierra una solicitud sin documentos pendientes (por ejemplo, si la empresa ya tiene todo) con un mensaje al cliente. */
+export async function closeRequest(ctx: AccessContext, requestId: string, text: string) {
+  await requireTeam(ctx);
+  const body = clip(text, 2000);
+  if (body.length < 5) throw new ValidationError("Escribe al cliente por qué se cierra la solicitud.");
+  const r = isUuid(requestId) ? await db.serviceRequest.findUnique({ where: { id: requestId }, include: { documents: { select: { status: true } } } }) : null;
+  if (!r) throw new AccessDenied();
+  if (r.status === "ENTREGADA") throw new ValidationError("La solicitud ya está cerrada.");
+  const pending = r.documents.filter((d) => d.status !== "ENTREGADO").length;
+  if (pending) throw new ValidationError(`Quedan ${pending} documentos sin entregar. Entrégalos antes de cerrar.`);
+  await db.serviceMessage.create({ data: { requestId, authorId: ctx.userId, fromTeam: true, text: body } });
+  await db.serviceRequest.update({ where: { id: requestId }, data: { status: "ENTREGADA" } });
+  await audit({ action: "SERVICE_REQUEST_CLOSED", actorUserId: ctx.userId, organizationId: r.organizationId, entityType: "service_request", entityId: requestId });
+  await notifyOrganization({
+    organizationId: r.organizationId,
+    roles: ["ORG_ADMIN"],
+    kind: "SOLICITUD",
+    title: "Tu solicitud está cerrada",
     body: body.slice(0, 140),
     href: `/solicitudes/${requestId}`,
   });

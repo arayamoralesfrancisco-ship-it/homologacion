@@ -2,12 +2,12 @@
 
 export const roleLabel = {
   ORG_ADMIN: "Administrador",
-  EVALUADOR: "Evaluador",
-  ENCARGADO_DOCUMENTAL: "Encargado documental",
-  LECTOR: "Solo lectura",
+  // Roles del modelo anterior: hoy solo ven y descargan, igual que «Solo descarga».
+  EVALUADOR: "Solo descarga",
+  ENCARGADO_DOCUMENTAL: "Solo descarga",
+  LECTOR: "Solo descarga",
 } as const;
 
-export const relationshipStatusLabel = { ACTIVA: "Activa", SUSPENDIDA: "Suspendida", TERMINADA: "Terminada" } as const;
 
 export function formatDate(d: Date | null | undefined) {
   return d ? new Intl.DateTimeFormat("es-CL", { timeZone: "UTC" }).format(d) : "—";
@@ -36,6 +36,8 @@ export const auditActionLabel: Record<string, string> = {
   PROFESSIONAL_ROLE_GRANTED: "Se sumó al equipo de revisión",
   SERVICE_CLIENT_REPLIED: "Respondió al equipo",
   SERVICE_DOCUMENT_APPROVED: "Entregó un documento firmado",
+  SERVICE_DOCUMENT_ADDED: "Agregó un documento a una solicitud",
+  SERVICE_REQUEST_CLOSED: "Cerró una solicitud",
   SERVICE_SIGNED_FILE_ATTACHED: "Adjuntó un documento firmado",
   PROFESSIONAL_PROFILE_UPDATED: "Actualizó su registro SEREMI o su foto",
   SERVICE_DOCUMENT_DOWNLOADED: "Descargó un documento entregado",

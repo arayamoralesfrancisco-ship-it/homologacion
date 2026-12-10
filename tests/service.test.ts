@@ -17,6 +17,8 @@ import {
   attachSignedFile,
   detectSignedType,
   clientReply,
+  addDocument,
+  closeRequest,
   getRequestForClient,
   listDelivered,
   readDelivered,
@@ -109,6 +111,42 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     const second = await submit();
     expect(await db.serviceDocument.count({ where: { requestId: second } })).toBe(0);
     expect(await db.serviceDocument.count({ where: { organizationId: s.orgs.contratistaX.id } })).toBe(n);
+  });
+
+  it("en una solicitud sin propuestas el equipo agrega documentos o la cierra con un mensaje", async () => {
+    await submit();
+    const second = await submit();
+    const third = await submit();
+    const pc = await ctx(prevencionista.id);
+    const cx = await ctx(s.users.adminX.id);
+    const status = async (id: string) => (await db.serviceRequest.findUniqueOrThrow({ where: { id } })).status;
+
+    // Agregar: solo el equipo, solo documentos que elabora, sin repetir.
+    await expect(addDocument(cx, second, "DL-02")).rejects.toThrow(AccessDenied);
+    await expect(addDocument(pc, second, "DL-24")).rejects.toThrow("Elige");
+    const docId = await addDocument(pc, second, "DL-02");
+    await expect(addDocument(pc, second, "DL-02")).rejects.toThrow("ya está");
+    expect((await db.serviceDocumentVersion.findFirstOrThrow({ where: { documentId: docId } })).content).toContain("Contratista X");
+
+    // No se cierra con documentos pendientes; al entregar el último, se cierra sola.
+    await expect(closeRequest(pc, second, "Listo, ya tienes todo.")).rejects.toThrow("Quedan 1");
+    await attachSignedFile(pc, docId, new File([Buffer.from("%PDF-1.7 firmado")], "f.pdf"));
+    await approveDocument(pc, docId);
+    expect(await status(second)).toBe("ENTREGADA");
+
+    // Preguntar después de entregar: cuando el cliente responde, vuelve a «entregada» (no queda abierta para siempre).
+    await askClient(pc, second, "¿Necesitas algo más para esta obra?");
+    await clientReply(cx, second, "No, gracias.");
+    expect(await status(second)).toBe("ENTREGADA");
+
+    // Cerrar sin documentos: solo el equipo, con un mensaje que el cliente ve y le avisa.
+    await expect(closeRequest(cx, third, "Ya tienes todo.")).rejects.toThrow(AccessDenied);
+    await expect(closeRequest(pc, third, "x")).rejects.toBeInstanceOf(ValidationError);
+    await closeRequest(pc, third, "Ya tienes todos tus documentos en «Mis documentos».");
+    expect(await status(third)).toBe("ENTREGADA");
+    expect((await getRequestForClient(cx, third))!.messages.map((m) => m.text)).toEqual(["Ya tienes todos tus documentos en «Mis documentos»."]);
+    expect(await db.notification.count({ where: { userId: s.users.adminX.id, title: "Tu solicitud está cerrada" } })).toBe(1);
+    await expect(closeRequest(pc, third, "Otra vez cerrada.")).rejects.toThrow("ya está cerrada");
   });
 
   it("limita las solicitudes diarias de una empresa", async () => {

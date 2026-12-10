@@ -5,11 +5,9 @@ import { listPlatform } from "@/server/admin";
 import { AccessDenied } from "@/server/access";
 import { ActionForm } from "@/components/action-form";
 import { Field, Select, TextInput } from "@/components/fields";
-import { orgTypeLabel, relationshipStatusLabel } from "@/components/labels";
+import { orgTypeLabel } from "@/components/labels";
 import {
   createOrgAction,
-  createRelationshipAction,
-  relationshipStatusAction,
 } from "../administracion/actions";
 import { refundAction } from "../suscripcion/actions";
 import { db } from "@/server/db";
@@ -41,8 +39,6 @@ export default async function PlataformaPage() {
     orderBy: { receivedAt: "desc" },
     take: 20,
   });
-  const mandantes = data.orgs.filter((o) => o.kind === "MANDANTE");
-  const contratistas = data.orgs.filter((o) => o.kind === "CONTRATISTA");
 
   return (
     <div className="space-y-6">
@@ -109,69 +105,6 @@ export default async function PlataformaPage() {
           </Field>
           <Field label="RUT">
             <TextInput name="rut" required placeholder="76.123.456-7" />
-          </Field>
-        </ActionForm>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white">
-        <header className="border-b border-slate-200 px-5 py-3">
-          <h2 className="font-semibold">
-            Vínculos mandante–contratista · {data.relationships.length}
-          </h2>
-        </header>
-        <ul className="divide-y divide-slate-100">
-          {data.relationships.map((r) => (
-            <li
-              key={r.id}
-              className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"
-            >
-              <span>
-                {r.mandante.legalName} → {r.contratista.legalName} ·{" "}
-                <strong>{relationshipStatusLabel[r.status]}</strong>
-              </span>
-              <ActionForm
-                action={relationshipStatusAction}
-                submitLabel="Cambiar"
-                className="flex items-center gap-2"
-              >
-                <input type="hidden" name="relationshipId" value={r.id} />
-                <Select name="status" defaultValue={r.status}>
-                  <option value="ACTIVA">Activa</option>
-                  <option value="SUSPENDIDA">Suspendida</option>
-                  <option value="TERMINADA">Terminada</option>
-                </Select>
-              </ActionForm>
-            </li>
-          ))}
-        </ul>
-        <ActionForm
-          action={createRelationshipAction}
-          submitLabel="Vincular"
-          className="grid gap-3 border-t border-slate-200 p-5 sm:grid-cols-2"
-        >
-          <Field label="Mandante">
-            <Select name="mandanteId" required defaultValue="">
-              <option value="" disabled>
-                Elige…
-              </option>
-              {mandantes.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.legalName}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Contratista">
-            <Select name="contratistaId" required defaultValue="">
-              <option value="" disabled>
-                Elige…
-              </option>
-              {contratistas.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.legalName}
-                </option>
-              ))}
-            </Select>
           </Field>
         </ActionForm>
       </section>

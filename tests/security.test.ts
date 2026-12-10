@@ -11,7 +11,6 @@ import {
   changeRole,
   createOrganization,
   createPasswordReset,
-  createRelationship,
   inviteMember,
   listAudit,
   removeMember,
@@ -49,7 +48,7 @@ describe("Contraseñas", () => {
 
 describe("Invitaciones y miembros", () => {
   it("solo el administrador de la empresa invita, y con roles que corresponden", async () => {
-    const input = { organizationId: s.orgs.mandanteA.id, email: "nuevo@a.cl", name: "Nuevo", role: "EVALUADOR" as const };
+    const input = { organizationId: s.orgs.mandanteA.id, email: "nuevo@a.cl", name: "Nuevo", role: "LECTOR" as const };
     await expect(inviteMember(await ctx(s.users.adminB.id), input)).rejects.toBeInstanceOf(AccessDenied);
     await expect(inviteMember(await ctx(s.users.evaluadorA.id), input)).rejects.toBeInstanceOf(AccessDenied);
     await expect(inviteMember(await ctx(s.users.adminA.id), { ...input, role: "ENCARGADO_DOCUMENTAL" })).rejects.toBeInstanceOf(ValidationError);
@@ -81,9 +80,9 @@ describe("Invitaciones y miembros", () => {
     const evalM = await db.membership.findFirstOrThrow({ where: { userId: s.users.evaluadorA.id } });
     await expect(changeRole(await ctx(s.users.adminB.id), evalM.id, "ORG_ADMIN")).rejects.toBeInstanceOf(AccessDenied);
     await changeRole(ca, evalM.id, "ORG_ADMIN");
-    await changeRole(ca, own.id, "EVALUADOR");
+    await changeRole(ca, own.id, "LECTOR");
     const log = await db.auditLog.findFirstOrThrow({ where: { action: "MEMBER_ROLE_CHANGED", entityId: own.id } });
-    expect(log.metadata).toMatchObject({ before: "ORG_ADMIN", after: "EVALUADOR" });
+    expect(log.metadata).toMatchObject({ before: "ORG_ADMIN", after: "LECTOR" });
   });
 });
 
@@ -120,14 +119,12 @@ describe("Restablecer contraseña", () => {
 });
 
 describe("Plataforma y auditoría", () => {
-  it("solo el administrador de la plataforma crea empresas y vínculos", async () => {
+  it("solo el administrador de la plataforma crea empresas", async () => {
     await expect(createOrganization(await ctx(s.users.adminA.id), { kind: "CONTRATISTA", legalName: "Nueva SpA", rut: "76.086.428-5" })).rejects.toBeInstanceOf(AccessDenied);
     await db.user.update({ where: { id: s.users.sinEmpresa.id }, data: { isPlatformAdmin: true } });
     const p = await ctx(s.users.sinEmpresa.id);
     const org = await createOrganization(p, { kind: "CONTRATISTA", legalName: "Nueva SpA", rut: "76.086.428-5" });
     await expect(createOrganization(p, { kind: "CONTRATISTA", legalName: "Otra", rut: "76.086.428-5" })).rejects.toThrow("Ya existe");
-    await createRelationship(p, s.orgs.mandanteA.id, org.id);
-    await expect(createRelationship(p, org.id, s.orgs.mandanteA.id)).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("cada administrador ve solo la auditoría de su empresa", async () => {

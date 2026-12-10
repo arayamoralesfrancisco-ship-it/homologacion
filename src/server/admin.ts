@@ -8,7 +8,7 @@ import { hashPassword, passwordProblem, verifyPassword } from "./auth/password";
 import { normalizeEmail } from "./auth/login";
 import { notifyUsers } from "./notifications";
 import { normalizeRut } from "@/lib/rut";
-import type { MemberRole, OrganizationKind, RelationshipStatus } from "@/generated/prisma/client";
+import type { MemberRole, OrganizationKind } from "@/generated/prisma/client";
 
 /**
  * Administración de cuentas y organizaciones.
@@ -38,9 +38,9 @@ async function canAdminOrg(ctx: AccessContext, organizationId: string) {
   return isPlatformAdmin(ctx);
 }
 
-/** Roles que tienen sentido según el tipo de organización. */
-export function rolesFor(kind: OrganizationKind): MemberRole[] {
-  return kind === "MANDANTE" ? ["ORG_ADMIN", "EVALUADOR", "LECTOR"] : ["ORG_ADMIN", "ENCARGADO_DOCUMENTAL", "LECTOR"];
+/** Roles que se pueden dar: el administrador pide documentos; los demás solo los ven y descargan. */
+export function rolesFor(_kind: OrganizationKind): MemberRole[] {
+  return ["ORG_ADMIN", "LECTOR"];
 }
 
 // ---------- Miembros e invitaciones ----------
@@ -261,18 +261,12 @@ export async function changePassword(ctx: AccessContext, current: string, next: 
   await audit({ action: "PASSWORD_CHANGED", actorUserId: user.id, entityType: "user", entityId: user.id });
 }
 
-// ---------- Plataforma: organizaciones y vínculos ----------
+// ---------- Plataforma: organizaciones ----------
 
 export async function listPlatform(ctx: AccessContext) {
   await requirePlatformAdmin(ctx);
-  const [orgs, relationships] = await Promise.all([
-    db.organization.findMany({ orderBy: { legalName: "asc" }, include: { _count: { select: { members: true } } } }),
-    db.contractorRelationship.findMany({
-      include: { mandante: { select: { legalName: true } }, contratista: { select: { legalName: true } } },
-      orderBy: { createdAt: "asc" },
-    }),
-  ]);
-  return { orgs, relationships };
+  const orgs = await db.organization.findMany({ orderBy: { legalName: "asc" }, include: { _count: { select: { members: true } } } });
+  return { orgs };
 }
 
 export async function createOrganization(ctx: AccessContext, input: { kind: OrganizationKind; legalName: string; rut: string }) {
@@ -285,25 +279,6 @@ export async function createOrganization(ctx: AccessContext, input: { kind: Orga
   const org = await db.organization.create({ data: { kind: input.kind, legalName, rut } });
   await audit({ action: "ORGANIZATION_CREATED", actorUserId: ctx.userId, organizationId: org.id, entityType: "organization", entityId: org.id, metadata: { after: { kind: org.kind, legalName, rut } } });
   return org;
-}
-
-export async function createRelationship(ctx: AccessContext, mandanteId: string, contratistaId: string) {
-  await requirePlatformAdmin(ctx);
-  if (!isUuid(mandanteId) || !isUuid(contratistaId)) throw new ValidationError("Elige ambas empresas.");
-  const [m, c] = await Promise.all([db.organization.findUnique({ where: { id: mandanteId } }), db.organization.findUnique({ where: { id: contratistaId } })]);
-  if (m?.kind !== "MANDANTE" || c?.kind !== "CONTRATISTA") throw new ValidationError("Elige una mandante y una contratista.");
-  if (await db.contractorRelationship.findUnique({ where: { mandanteId_contratistaId: { mandanteId, contratistaId } } })) throw new ValidationError("Ese vínculo ya existe.");
-  const rel = await db.contractorRelationship.create({ data: { mandanteId, contratistaId } });
-  await audit({ action: "RELATIONSHIP_CREATED", actorUserId: ctx.userId, organizationId: mandanteId, entityType: "contractor_relationship", entityId: rel.id, metadata: { mandanteId, contratistaId } });
-  return rel;
-}
-
-export async function setRelationshipStatus(ctx: AccessContext, relationshipId: string, status: RelationshipStatus) {
-  await requirePlatformAdmin(ctx);
-  const rel = await db.contractorRelationship.findUnique({ where: { id: relationshipId } });
-  if (!rel) throw new AccessDenied();
-  await db.contractorRelationship.update({ where: { id: rel.id }, data: { status } });
-  await audit({ action: "RELATIONSHIP_STATUS_CHANGED", actorUserId: ctx.userId, organizationId: rel.mandanteId, entityType: "contractor_relationship", entityId: rel.id, metadata: { before: rel.status, after: status } });
 }
 
 // ---------- Auditoría ----------

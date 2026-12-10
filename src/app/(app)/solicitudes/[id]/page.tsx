@@ -59,7 +59,11 @@ export default async function SolicitudPage({ params, searchParams }: PageProps<
       <section className="space-y-4">
         <h2 className="text-2xl font-extrabold text-marino">Tus documentos</h2>
         {r.documents.length === 0 ? (
-          <p className="rounded-3xl bg-white p-6 text-lg text-slate-700">Tu prevencionista está revisando tu caso para decirte qué documentos te corresponden.</p>
+          <p className="rounded-3xl bg-white p-6 text-lg text-slate-700">
+            {r.status === "ENTREGADA"
+              ? "Esta solicitud no necesitó documentos nuevos. Lee abajo el mensaje de tu prevencionista."
+              : "Tu prevencionista está revisando tu caso para decirte qué documentos te corresponden."}
+          </p>
         ) : (
           <ul className="space-y-3">
             {r.documents.map((d) => {

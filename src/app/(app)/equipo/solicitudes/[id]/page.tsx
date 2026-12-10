@@ -4,14 +4,14 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
-import { getRequestForTeam } from "@/server/service";
+import { getRequestForTeam, listGenerable } from "@/server/service";
 import { formatDate, orgTypeLabel } from "@/components/labels";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/cards";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ActionForm } from "@/components/action-form";
-import { inputClass } from "@/components/fields";
-import { askClientAction } from "../../actions";
+import { Field, Select, inputClass } from "@/components/fields";
+import { addDocumentAction, askClientAction, closeRequestAction } from "../../actions";
 import { roleName, teamDocStatus, teamRequestStatus } from "../../labels";
 
 export const metadata: Metadata = { title: "Solicitud del cliente · Homologa Prevención" };
@@ -38,6 +38,9 @@ export default async function EquipoSolicitudPage({ params }: PageProps<"/equipo
   const answers = r.answers as Record<string, unknown>;
   const porConfirmar = Array.isArray(answers.porConfirmar) ? (answers.porConfirmar as string[]) : [];
   const st = teamRequestStatus[r.status];
+  const inRequest = new Set(r.documents.map((d) => d.code));
+  const addable = (await listGenerable()).filter((g) => !inRequest.has(g.code));
+  const canClose = r.status !== "ENTREGADA" && r.documents.every((d) => d.status === "ENTREGADO");
 
   return (
     <div className="space-y-8">
@@ -89,7 +92,11 @@ export default async function EquipoSolicitudPage({ params }: PageProps<"/equipo
 
       <section className="space-y-3">
         <h2 className="text-2xl font-extrabold text-marino">Propuestas de documento</h2>
-        {r.documents.length === 0 && <p className="text-lg text-slate-600">No se generaron propuestas automáticas. Pide más información al cliente si hace falta.</p>}
+        {r.documents.length === 0 && (
+          <p className="text-lg text-slate-600">
+            No se generaron propuestas automáticas (por ejemplo, porque esta empresa ya pidió esos documentos antes). Agrega los que correspondan o cierra la solicitud.
+          </p>
+        )}
         <ul className="space-y-3">
           {r.documents.map((d) => {
             const ds = teamDocStatus[d.status];
@@ -110,6 +117,28 @@ export default async function EquipoSolicitudPage({ params }: PageProps<"/equipo
             );
           })}
         </ul>
+        {addable.length > 0 && (
+          <ActionForm action={addDocumentAction} submitLabel="Agregar documento" pendingLabel="Agregando…" className="space-y-3 rounded-3xl bg-slate-50 p-5">
+            <input type="hidden" name="requestId" value={r.id} />
+            <Field label="Agregar otro documento a esta solicitud">
+              <Select name="code" required>
+                {addable.map((g) => (
+                  <option key={g.code} value={g.code}>
+                    {g.code} · {g.version.originalText}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </ActionForm>
+        )}
+        {canClose && (
+          <ActionForm action={closeRequestAction} submitLabel="Cerrar solicitud" pendingLabel="Cerrando…" className="space-y-3 rounded-3xl bg-slate-50 p-5">
+            <input type="hidden" name="requestId" value={r.id} />
+            <Field label="Cerrar sin más documentos: escribe al cliente por qué">
+              <textarea name="text" required rows={3} className={inputClass} placeholder="Por ejemplo: ya tienes todos tus documentos al día en «Mis documentos»." />
+            </Field>
+          </ActionForm>
+        )}
       </section>
 
       <section className="space-y-3">

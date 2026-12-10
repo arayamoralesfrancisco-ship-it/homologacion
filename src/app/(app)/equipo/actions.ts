@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
 import { ValidationError } from "@/server/company";
-import { approveDocument, askClient, attachSignedFile, saveDocumentContent } from "@/server/service";
+import { addDocument, approveDocument, askClient, attachSignedFile, closeRequest, saveDocumentContent } from "@/server/service";
 import type { FormState } from "@/components/action-form";
 
 async function guarded(fn: () => Promise<string>): Promise<FormState> {
@@ -43,5 +43,21 @@ export async function askClientAction(_: FormState, fd: FormData) {
   return guarded(async () => {
     await askClient(ctx, String(fd.get("requestId")), String(fd.get("text") ?? ""));
     return "Pregunta enviada. El cliente fue avisado.";
+  });
+}
+
+export async function addDocumentAction(_: FormState, fd: FormData) {
+  const { ctx } = await requireAccess();
+  return guarded(async () => {
+    await addDocument(ctx, String(fd.get("requestId")), String(fd.get("code") ?? ""));
+    return "Documento agregado. Ábrelo para revisar el borrador y adjuntar el firmado.";
+  });
+}
+
+export async function closeRequestAction(_: FormState, fd: FormData) {
+  const { ctx } = await requireAccess();
+  return guarded(async () => {
+    await closeRequest(ctx, String(fd.get("requestId")), String(fd.get("text") ?? ""));
+    return "Solicitud cerrada. El cliente fue avisado.";
   });
 }
