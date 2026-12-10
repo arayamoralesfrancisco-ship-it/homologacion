@@ -32,7 +32,7 @@ npm run catalog:import        # importa el catálogo desde docs/insumos/*.xlsx
 npm run dev                   # http://localhost:3000
 ```
 
-Las cuentas de demostración usan la contraseña `Demo-Homologacion-2026` (por ejemplo `admin.montajes@demo.cl`, contratista, y `admin.minera@demo.cl`, mandante). Todos sus datos son ficticios.
+Las cuentas de demostración usan la contraseña `Demo-Homologacion-2026` (por ejemplo `admin.montajes@demo.cl`, contratista, y `admin.minera@demo.cl`, mandante). Todos sus datos son ficticios. El equipo que revisa y aprueba documentos entra con `prevencionista@demo.cl` y `abogado@demo.cl` (bandeja en `/equipo`). Para avisos emergentes, define las claves `VAPID_*` (ver `.env.example`).
 
 ## Validaciones
 

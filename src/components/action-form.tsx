@@ -13,6 +13,7 @@ export function ActionForm({
   pendingLabel = "Guardando…",
   className = "space-y-4",
   draftKey,
+  big = false,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   children: ReactNode;
@@ -21,6 +22,8 @@ export function ActionForm({
   className?: string;
   /** Si se indica, lo escrito se guarda en esta pestaña del navegador hasta enviarlo con éxito. */
   draftKey?: string;
+  /** Botón grande de ancho completo (acción principal de la pantalla). */
+  big?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const ref = useRef<HTMLFormElement>(null);
@@ -56,7 +59,7 @@ export function ActionForm({
           {state.ok}
         </p>
       )}
-      <button type="submit" disabled={pending} className={buttonClass.primary}>
+      <button type="submit" disabled={pending} className={big ? buttonClass.big : buttonClass.primary}>
         {pending ? pendingLabel : submitLabel}
       </button>
     </form>

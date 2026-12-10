@@ -62,6 +62,9 @@ model Organization {
   evidenceReviews        EvidenceReview[]
   habilitationDecisions  HabilitationDecision[]
   invitations            Invitation[]
+  /// Se registró como subcontratista. Opera como contratista; solo cambia la etiqueta y las preguntas.
+  isSubcontractor     Boolean                  @default(false) @map("is_subcontractor")
+  serviceRequests     ServiceRequest[]
   /// La empresa autoriza usar la ayuda de IA sobre SUS documentos (desactivado por defecto).
   aiAssistEnabled        Boolean                  @default(false) @map("ai_assist_enabled")
   subscriptions          Subscription[]           @relation("Subscriber")
@@ -79,6 +82,8 @@ model User {
   invitationsDecided RelationshipInvitation[] @relation("InvitationDecidedBy")
   passwordHash       String                   @map("password_hash")
   isPlatformAdmin    Boolean                  @default(false) @map("is_platform_admin")
+  /// Profesional del equipo Homologa Prevención (revisa y aprueba documentos). Null = cliente.
+  professionalRole   ProfessionalRole?        @map("professional_role")
   active             Boolean                  @default(true)
   lastLoginAt        DateTime?                @map("last_login_at")
   /// Secreto TOTP cifrado (AES-256-GCM). Nunca se guarda en claro.
@@ -98,6 +103,7 @@ model User {
   recoveryCodes           MfaRecoveryCode[]
   loginChallenges         LoginChallenge[]
   passwordResets          PasswordReset[]          @relation("ResetFor")
+  pushSubscriptions       PushSubscription[]
 
   @@map("users")
 }
@@ -969,4 +975,119 @@ model RelationshipInvitation {
   @@index([contratistaId, status])
   @@index([mandanteId, status])
   @@map("relationship_invitations")
+}
+
+// ---------- Servicio Homologa Prevención: solicitudes y documentos elaborados por el equipo ----------
+
+enum ProfessionalRole {
+  PREVENCIONISTA
+  ABOGADO
+}
+
+enum ServiceRequestStatus {
+  EN_ELABORACION // el equipo prepara y revisa los documentos
+  INFORMACION_PENDIENTE // el equipo pidió algo al cliente
+  ENTREGADA // todos los documentos fueron aprobados y entregados
+}
+
+enum ServiceDocumentStatus {
+  EN_REVISION // borrador generado, espera al profesional
+  INFORMACION_PENDIENTE // el profesional pidió datos al cliente
+  ENTREGADO // aprobado por un profesional y disponible para el cliente
+}
+
+model ServiceRequest {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  createdById    String               @map("created_by_id") @db.Uuid
+  /// Lo que el cliente escribió con sus palabras.
+  need           String
+  /// Respuestas del planteamiento guiado (datos de faena, etc.).
+  answers        Json
+  status         ServiceRequestStatus @default(EN_ELABORACION)
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  documents    ServiceDocument[]
+  messages     ServiceMessage[]
+
+  @@index([organizationId])
+  @@map("service_requests")
+}
+
+model ServiceDocument {
+  id                   String                @id @default(uuid()) @db.Uuid
+  requestId            String                @map("request_id") @db.Uuid
+  organizationId       String                @map("organization_id") @db.Uuid
+  /// Requisito del catálogo que origina el documento.
+  requirementVersionId String                @map("requirement_version_id") @db.Uuid
+  code                 String
+  title                String
+  reviewerRole         ProfessionalRole      @map("reviewer_role")
+  status               ServiceDocumentStatus @default(EN_REVISION)
+  templateVersion      String                @map("template_version")
+  /// Versión de contenido vigente (el historial está en service_document_versions).
+  currentVersion       Int                   @default(1) @map("current_version")
+  approvedById         String?               @map("approved_by_id") @db.Uuid
+  approvedVersion      Int?                  @map("approved_version")
+  approvedAt           DateTime?             @map("approved_at")
+  storageKey           String?               @map("storage_key")
+  sha256               String?
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+
+  request  ServiceRequest           @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  versions ServiceDocumentVersion[]
+
+  @@unique([requestId, requirementVersionId])
+  @@index([organizationId])
+  @@index([status, reviewerRole])
+  @@map("service_documents")
+}
+
+/// Cada guardado del contenido crea una versión nueva; nunca se reescribe.
+model ServiceDocumentVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  documentId  String   @map("document_id") @db.Uuid
+  version     Int
+  content     String
+  sha256      String
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  document ServiceDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@unique([documentId, version])
+  @@map("service_document_versions")
+}
+
+/// Conversación entre el equipo y el cliente dentro de una solicitud.
+model ServiceMessage {
+  id          String   @id @default(uuid()) @db.Uuid
+  requestId   String   @map("request_id") @db.Uuid
+  authorId    String   @map("author_id") @db.Uuid
+  fromTeam    Boolean  @map("from_team")
+  text        String
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  request ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, createdAt])
+  @@map("service_messages")
+}
+
+/// Suscripción a notificaciones emergentes (Web Push) de un navegador o celular.
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }

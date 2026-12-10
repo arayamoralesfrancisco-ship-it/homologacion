@@ -3,6 +3,7 @@ import { db } from "./db";
 import { AccessDenied, type AccessContext } from "./access";
 import { startOfToday } from "@/lib/dates";
 import type { MemberRole } from "@/generated/prisma/client";
+import { sendPush } from "./push";
 
 /**
  * Avisos dentro de la aplicación. Cada persona puede desactivar cada tipo de aviso.
@@ -16,6 +17,8 @@ export const NOTIFICATION_KINDS = {
   HABILITACION: "Decisiones de habilitación y homologación",
   DOCUMENTO_POR_VENCER: "Documentos vencidos o por vencer",
   VINCULO: "Invitaciones y vínculos entre empresas",
+  SOLICITUD: "Tus solicitudes y documentos de Homologa Prevención",
+  EQUIPO: "Trabajo del equipo: propuestas de documentos, clientes nuevos y respuestas",
 } as const;
 
 export type NotificationKind = keyof typeof NOTIFICATION_KINDS;
@@ -38,27 +41,44 @@ export async function notifyOrganization(n: NewNotification) {
     where: { organizationId: n.organizationId, role: { in: n.roles }, user: { active: true } },
     select: { userId: true },
   });
-  if (!members.length) return 0;
+  return notifyUsers(members.map((m) => m.userId), n);
+}
+
+/**
+ * Avisa a personas concretas: en la campanita y, si activaron las notificaciones emergentes, en su dispositivo.
+ * organizationId es la empresa a la que se refiere el aviso.
+ */
+export async function notifyUsers(userIds: string[], n: Omit<NewNotification, "roles">) {
+  if (!userIds.length) return 0;
   const muted = await db.notificationPreference.findMany({
-    where: { userId: { in: members.map((m) => m.userId) }, kind: n.kind, enabled: false },
+    where: { userId: { in: userIds }, kind: n.kind, enabled: false },
     select: { userId: true },
   });
   const mutedIds = new Set(muted.map((m) => m.userId));
+  const targets = [...new Set(userIds)].filter((id) => !mutedIds.has(id));
   const res = await db.notification.createMany({
-    data: members
-      .filter((m) => !mutedIds.has(m.userId))
-      .map((m) => ({
-        userId: m.userId,
-        organizationId: n.organizationId,
-        kind: n.kind,
-        title: n.title,
-        body: n.body ?? null,
-        href: n.href ?? null,
-        dedupKey: n.dedupKey ?? null,
-      })),
+    data: targets.map((userId) => ({
+      userId,
+      organizationId: n.organizationId,
+      kind: n.kind,
+      title: n.title,
+      body: n.body ?? null,
+      href: n.href ?? null,
+      dedupKey: n.dedupKey ?? null,
+    })),
     skipDuplicates: true,
   });
+  await sendPush(targets, n);
   return res.count;
+}
+
+/** Avisa a los profesionales del equipo (todos, o solo los de un rol). */
+export async function notifyTeam(n: Omit<NewNotification, "roles">, role?: "PREVENCIONISTA" | "ABOGADO") {
+  const team = await db.user.findMany({
+    where: { active: true, professionalRole: role ? role : { not: null } },
+    select: { id: true },
+  });
+  return notifyUsers(team.map((u) => u.id), n);
 }
 
 export function listNotifications(ctx: AccessContext, limit = 50) {

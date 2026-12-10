@@ -8,16 +8,22 @@
 | D4 | Inter con `next/font/google` | Se descarga al compilar y se sirve desde el propio dominio: sin llamadas del navegador a Google | Fuente del sistema; `@fontsource` |
 | D5 | Redefinir `slate-900` como `marino` | Las ~50 pantallas existentes heredan la marca sin reescribirse | Editar cada pantalla |
 | D6 | Mantener las rutas y cambiar solo los nombres visibles (p. ej. `/contratos` → "Faenas y servicios") | No rompe enlaces, avisos ni pruebas | Renombrar rutas |
-| D7 | "Planteamiento y solicitudes" visible en el menú con etiqueta "Próximamente" y vista informativa | Es el corazón del producto según la especificación; mostrarla sin simular funcionamiento | Ocultarla |
+| D7 | ~~"Planteamiento y solicitudes" con etiqueta "Próximamente"~~ Reemplazada por D14: ahora es "Mis solicitudes" y funciona | — | — |
 | D8 | Esqueleto de carga (`(app)/loading.tsx`) | Todas las vistas autenticadas consultan la base de datos | — |
 | D9 | `prisma.config.ts`: `DIRECT_URL || DATABASE_URL` (antes `??`) | `.env.example` define `DIRECT_URL=""` y con `??` las migraciones locales fallaban | — |
 | D11 | **Se quita la verificación en dos pasos** (2026-12-10) | Decisión del dueño: la app es para personas sin conocimientos técnicos y el código del celular es una traba. Contradice la sección 11 de `Base de Proyecto.md`, que la pedía para administradores. Las columnas y tablas de la base se conservan (migraciones solo aditivas); el inicio de sesión ya no las usa. | Mantenerla opcional u oculta |
+| D12 | **Subcontratista** = organización `CONTRATISTA` con `is_subcontractor = true` | Cambian solo los textos y las preguntas; los ~70 puntos del código que distinguen mandante/contratista siguen igual | Nuevo valor en el enum `OrgKind` |
+| D13 | Registro público en `/registro` con 3 opciones grandes (mandante, contratista, subcontratista). Límite de 5 registros por IP y hora | Pedido del dueño: entrar solo, sin invitación | Alta solo por el administrador de la plataforma |
+| D14 | **Servicio de documentos:** el cliente responde preguntas simples; la app detecta lo que le falta con el catálogo existente y genera una **propuesta** por documento. Prevencionista y abogado la revisan, editan y aprueban **dentro de la app** (`/equipo`). Al aprobar se genera el PDF con nombre, fecha, versión y huella | Pedido del dueño: "hagamos todo por aplicación". Resuelve las pendientes 2 y 3: conviven el autoservicio y el servicio | Revisión por correo |
+| D15 | Las propuestas usan una **plantilla base** que rellena los datos del cliente y marca con `[COMPLETAR…]` lo que debe redactar el profesional. **No se puede aprobar** mientras quede alguna marca | La app no inventa contenido legal; el texto final lo pone el equipo. `shortcut:` en `src/server/service.ts` (`GENERABLE`): la lista de documentos generables y quién los aprueba está en el código; pasarla a la base cuando el equipo entregue sus plantillas | Generar el texto completo con IA |
+| D16 | Versiones de propuesta y mensajes **de solo inserción** (trigger `append_only`) | Respaldo ante una fiscalización: se ve quién cambió qué y cuándo | — |
+| D17 | Avisos: campanita (siempre) + **Web Push** opcional con claves VAPID; dependencia `web-push` | Pedido del dueño: "las dos". Sin claves la app funciona igual | Servicio externo de notificaciones |
 | D10 | Insignias de "sin leer" en `red-700` en vez de `coral` | Coral con texto blanco da 3,76:1, bajo AA | — |
 
 ## Decisiones pendientes (requieren al dueño)
 
-1. **Subcontratista:** la especificación distingue mandante / contratista / subcontratista, pero el modelo de datos solo tiene `MANDANTE` y `CONTRATISTA`. Agregarlo es un cambio de esquema y de reglas (Fase 2 o posterior).
-2. **Rol interno de Homologa Prevención** (bandeja, asignación a prevencionista o abogado): hoy existe "administrador de la plataforma", pero no hay roles de profesional interno. Debe diseñarse junto con el módulo de solicitudes.
-3. **Convivencia de los dos modelos:** la app actual es de autoservicio (la contratista carga y la mandante revisa). La especificación describe un servicio (el equipo elabora y entrega). Hay que definir si ambos flujos conviven y cómo se presentan al cliente.
+1–3. Resueltas el 2026-12-10 (D12–D14).
+5. **Plantillas reales:** el equipo debe entregar o aprobar el texto de cada documento generable (hoy plantilla base con `[COMPLETAR…]`).
+6. **Avisos por cambio de ley:** no construidos; requieren definir fuentes oficiales y quién las revisa.
 4. **Sección Ayuda:** no hay contenido. Definir si es una página de preguntas frecuentes, un contacto o ambos.
 5. **Logo definitivo:** el actual es provisorio (escudo de Lucide con el nombre). Reemplazar cuando exista diseño de marca.

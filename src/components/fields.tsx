@@ -5,9 +5,9 @@ export const inputClass = "mt-1 min-h-11 w-full rounded-lg border border-slate-3
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="text-sm font-medium text-slate-700">{label}</span>
+      <span className="text-base font-semibold text-slate-800">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-sm text-slate-500">{hint}</span>}
     </label>
   );
 }

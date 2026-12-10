@@ -5,7 +5,7 @@ import { listPlatform } from "@/server/admin";
 import { AccessDenied } from "@/server/access";
 import { ActionForm } from "@/components/action-form";
 import { Field, Select, TextInput } from "@/components/fields";
-import { kindLabel, relationshipStatusLabel } from "@/components/labels";
+import { orgTypeLabel, relationshipStatusLabel } from "@/components/labels";
 import {
   createOrgAction,
   createRelationshipAction,
@@ -80,7 +80,7 @@ export default async function PlataformaPage() {
                 <span className="font-medium">{o.legalName}</span>
                 <span className="text-slate-500">
                   {" "}
-                  · RUT {o.rut} · {kindLabel[o.kind]} · {o._count.members}{" "}
+                  · RUT {o.rut} · {orgTypeLabel(o)} · {o._count.members}{" "}
                   personas
                 </span>
               </span>

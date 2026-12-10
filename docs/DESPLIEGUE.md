@@ -28,11 +28,17 @@ Guía paso a paso. Los pasos marcados **(dueño)** requieren tu cuenta. Nunca pe
 | `DIRECT_URL` | Cadena del *Session pooler* o conexión directa |
 | `CRON_SECRET` | Clave aleatoria: `openssl rand -hex 32` |
 | `PAYMENT_WEBHOOK_SECRET` | Clave aleatoria: `openssl rand -hex 32` |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Avisos emergentes: `npx web-push generate-vapid-keys` (opcional; sin ellas solo hay campanita) |
+| `VAPID_SUBJECT` | `mailto:` de contacto, p. ej. `mailto:soporte@tu-dominio.cl` |
 | `S3_ENDPOINT` | Endpoint de Supabase Storage |
 | `S3_REGION` | Región que muestra Supabase |
 | `S3_BUCKET` | `documentos` |
 | `S3_ACCESS_KEY_ID` | Clave de acceso S3 |
 | `S3_SECRET_ACCESS_KEY` | Secreto de acceso S3 |
+
+**Equipo (prevencionista y abogado):** cada integrante se crea con
+`PRO_EMAIL=... PRO_NAME="..." PRO_ROLE=PREVENCIONISTA|ABOGADO PRO_PASSWORD=... npm run team:create`.
+Entran con su correo y ven la *Bandeja del equipo* (`/equipo`).
 | `AI_PROVIDER` | Vacío (desactivada) o `demo` |
 
 ## 4. Preparar la base (automático al publicar)

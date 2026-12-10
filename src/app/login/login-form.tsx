@@ -10,7 +10,7 @@ export function LoginForm() {
   return (
     <form action={action} className="space-y-4">
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">Correo</span>
+        <span className="text-base font-semibold text-slate-800">Correo</span>
         <input
           name="email"
           type="email"
@@ -21,7 +21,7 @@ export function LoginForm() {
         />
       </label>
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">Contraseña</span>
+        <span className="text-base font-semibold text-slate-800">Contraseña</span>
         <input
           name="password"
           type="password"
@@ -38,9 +38,9 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className={`${buttonClass.primary} w-full`}
+        className={buttonClass.big}
       >
-        {pending ? "Ingresando…" : "Ingresar"}
+        {pending ? "Entrando…" : "Entrar"}
       </button>
     </form>
   );

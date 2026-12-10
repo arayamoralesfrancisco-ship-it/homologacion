@@ -1,17 +1,21 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Building2, ClipboardList, FilePlus2, FolderOpen, HardHat, Users } from "lucide-react";
 import { requireAccess } from "@/server/auth/current";
 import { getOverview } from "@/server/overview";
-import { Building2, ClipboardList } from "lucide-react";
-import { kindLabel, roleLabel } from "@/components/labels";
+import { listRequests, professionalRoleOf } from "@/server/service";
+import { orgTypeLabel, roleLabel } from "@/components/labels";
 import { PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
-import { Card, EmptyState, NextStepCard, SoonTag, SummaryCard } from "@/components/ui/cards";
-import { buttonClass } from "@/components/ui/button";
+import { EmptyState, SummaryCard } from "@/components/ui/cards";
+import { BigTile } from "@/components/ui/big-tile";
 import type { Tone } from "@/components/ui/status-pill";
 
-export default async function InicioPage() {
+export default async function InicioPage({ searchParams }: PageProps<"/">) {
   const { user, ctx } = await requireAccess();
+  // El equipo de Homologa Prevención parte en su bandeja de trabajo.
+  if (ctx.memberships.length === 0 && (await professionalRoleOf(user.id))) redirect("/equipo");
   const firstName = user.name.split(" ")[0];
+  const welcome = (await searchParams).bienvenida === "1";
   if (ctx.memberships.length === 0) {
     return (
       <div className="space-y-6">
@@ -91,33 +95,62 @@ export default async function InicioPage() {
     cta: "Ver vencimientos",
   });
   const todo = tasks.filter((t) => t.n > 0);
-  const [next, ...rest] = todo;
+  const requests = await listRequests(ctx);
+  const inProgress = requests.filter((r) => r.status !== "ENTREGADA").length;
+  const isAdmin = ctx.memberships.some((m) => m.role === "ORG_ADMIN");
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title={`Hola, ${firstName}`}
-        description={ctx.memberships.map((m) => `${m.legalName} (${kindLabel[m.kind]} · ${roleLabel[m.role]})`).join(" · ")}
-      />
-
-      {next ? (
-        <NextStepCard
-          title={`Tienes ${next.n} ${next.label}`}
-          description="Es lo más urgente de tu lista. Al resolverlo, aquí aparecerá lo siguiente."
-          href={next.href}
-          cta={next.cta}
-        />
-      ) : (
-        <Alert tone="ok" title="Todo al día">
-          No tienes tareas pendientes en este momento.
+    <div className="space-y-10">
+      {welcome && (
+        <Alert tone="ok" title="¡Tu cuenta está lista!">
+          Empieza pidiendo tus documentos: te haremos unas preguntas simples y nuestro equipo preparará lo que te falta.
         </Alert>
       )}
+      <header className="space-y-2">
+        <p className="text-lg font-semibold text-slate-600">
+          Hola, {firstName} · {ctx.memberships.map((m) => `${m.legalName} (${orgTypeLabel(m)} · ${roleLabel[m.role]})`).join(" · ")}
+        </p>
+        <h1 className="text-4xl leading-tight font-extrabold tracking-tight text-marino sm:text-5xl">¿Qué necesitas hoy?</h1>
+      </header>
 
-      {rest.length > 0 && (
+      <ul className="grid gap-4 lg:grid-cols-2">
+        {isAdmin && (
+          <li>
+            <BigTile
+              href="/solicitudes/nueva"
+              icon={FilePlus2}
+              palette="esmeralda"
+              title="Pedir mis documentos"
+              description="Responde unas preguntas simples y te preparamos los documentos que te faltan."
+            />
+          </li>
+        )}
+        <li>
+          <BigTile
+            href="/solicitudes"
+            icon={ClipboardList}
+            palette="marino"
+            title="Mis solicitudes"
+            description={inProgress ? `${inProgress} en curso. Revisa cómo van.` : "Revisa el estado de lo que nos pediste."}
+          />
+        </li>
+        <li>
+          <BigTile href="/documentos" icon={FolderOpen} palette="blanco" title="Mis documentos" description="Descarga los documentos que ya te entregamos." />
+        </li>
+        <li>
+          {o.isContratista ? (
+            <BigTile href="/trabajadores" icon={Users} palette="cielo" title="Mis trabajadores" description="Registra a tu personal y su carpeta de ingreso." />
+          ) : (
+            <BigTile href="/contratos" icon={HardHat} palette="cielo" title="Mis faenas y contratistas" description="Tus faenas, servicios y empresas que trabajan contigo." />
+          )}
+        </li>
+      </ul>
+
+      {todo.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-marino">También pendiente</h2>
+          <h2 className="text-2xl font-extrabold text-marino">Tienes cosas pendientes</h2>
           <ul className="grid gap-3 sm:grid-cols-2">
-            {rest.map((t) => (
+            {todo.map((t) => (
               <li key={t.label}>
                 <SummaryCard value={t.n} label={t.label} href={t.href} tone={t.tone} />
               </li>
@@ -125,56 +158,6 @@ export default async function InicioPage() {
           </ul>
         </section>
       )}
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <h2 className="font-semibold text-marino">Trabajadores habilitados</h2>
-          <p className="mt-1 text-slate-700">
-            {o.asignacionesActivas === 0 ? (
-              "Aún no hay trabajadores asignados a faenas o servicios."
-            ) : (
-              <>
-                <strong className="tabular">{o.habilitados}</strong> de <strong className="tabular">{o.asignacionesActivas}</strong> asignaciones activas están
-                habilitadas.
-              </>
-            )}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">Cuenta cada trabajador una vez por faena o servicio donde está asignado.</p>
-        </Card>
-        <Card>
-          <div className="flex items-center gap-2">
-            <ClipboardList className="size-5 text-marino" aria-hidden />
-            <h2 className="font-semibold text-marino">Solicitudes a Homologa Prevención</h2>
-            <SoonTag />
-          </div>
-          <p className="mt-1 text-sm text-slate-600">
-            Pronto podrás contarnos qué necesitas resolver y nuestro equipo elaborará y revisará tus documentos.{" "}
-            <Link href="/solicitudes" className="font-medium text-marino underline">
-              Ver cómo funcionará
-            </Link>
-          </p>
-        </Card>
-      </div>
-
-      <section>
-        <h2 className="mb-3 text-lg font-semibold text-marino">Accesos directos</h2>
-        <div className="flex flex-wrap gap-2">
-          {o.isContratista && (
-            <Link href="/trabajadores/nuevo" className={buttonClass.primary}>
-              Registrar trabajador
-            </Link>
-          )}
-          <Link href="/documentos" className={buttonClass.secondary}>
-            Documentos y expedientes
-          </Link>
-          <Link href="/contratos" className={buttonClass.secondary}>
-            Faenas y servicios
-          </Link>
-          <Link href="/informes" className={buttonClass.secondary}>
-            Descargar informes
-          </Link>
-        </div>
-      </section>
     </div>
   );
 }

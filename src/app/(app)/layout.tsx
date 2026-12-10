@@ -2,17 +2,20 @@ import Link from "next/link";
 import { Bell, LogOut } from "lucide-react";
 import { requireAccess } from "@/server/auth/current";
 import { unreadCount } from "@/server/notifications";
-import { kindLabel } from "@/components/labels";
+import { professionalRoleOf } from "@/server/service";
+import { orgTypeLabel } from "@/components/labels";
 import { Logo } from "@/components/ui/logo";
 import { logoutAction } from "../login/actions";
 import { MobileNav, SideNav, type NavFlags } from "./nav";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { user, ctx } = await requireAccess();
-  const unread = await unreadCount(user.id);
+  const [unread, role] = await Promise.all([unreadCount(user.id), professionalRoleOf(user.id)]);
   const flags: NavFlags = {
     isOrgAdmin: ctx.memberships.some((m) => m.role === "ORG_ADMIN"),
     isPlatformAdmin: user.isPlatformAdmin,
+    isTeam: !!role,
+    isClient: ctx.memberships.length > 0,
     unread,
   };
   const org = ctx.memberships[0];
@@ -34,11 +37,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             {org ? (
               <p className="truncate">
                 <span className="font-medium text-marino">{org.legalName}</span>
-                <span className="text-slate-500"> · {kindLabel[org.kind]}</span>
+                <span className="text-slate-500"> · {orgTypeLabel(org)}</span>
                 {ctx.memberships.length > 1 && <span className="text-slate-500"> y {ctx.memberships.length - 1} más</span>}
               </p>
             ) : (
-              <p className="text-slate-500">Sin organización asociada</p>
+              <p className="text-slate-500">{role ? "Equipo Homologa Prevención" : "Sin organización asociada"}</p>
             )}
           </div>
           <Link href="/avisos" className="relative grid size-11 place-items-center rounded-lg text-slate-700 hover:bg-slate-100">

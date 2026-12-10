@@ -7,7 +7,8 @@ La definición del menú está en un solo lugar: `src/app/(app)/nav.tsx`.
 | Área (spec) | Ruta | Estado | Notas |
 |---|---|---|---|
 | Inicio / resumen | `/` | Operativa | "Siguiente paso" calculado con tareas reales; "Todo al día" si no hay |
-| Planteamiento y solicitudes | `/solicitudes` | **Próximamente** | Vista informativa: cómo funcionará, qué se preguntará y por qué. Sin formulario |
+| Mis solicitudes | `/solicitudes` | Activa | Lista, detalle con conversación y descarga; `/solicitudes/nueva` = 4 pasos (lo que necesitas, tu empresa, el trabajo, revisa y envía) |
+| Bandeja del equipo | `/equipo` | Solo prevencionista y abogado | Solicitudes, propuestas por revisar, editor con versiones, pedir información, aprobar y entregar |
 | Documentos y expedientes | `/documentos` | Operativa + Próximamente | Accesos reales a documentos de empresa, de trabajadores o por revisar; el "Expediente de Homologa Prevención" es un estado vacío |
 | Trabajadores | `/trabajadores` | Operativa | Sin cambios funcionales |
 | Faenas y servicios | `/contratos` | Operativa | Antes "Mis contratos"; solo cambia el nombre visible |
@@ -40,4 +41,8 @@ Las rutas internas no cambiaron, así que los enlaces existentes, avisos y prueb
 
 1. **Ingreso:** `/login` → `/`. Autenticación real, ya existente.
 2. **Inicio:** muestra la tarea más urgente como "Siguiente paso" y el resto como tarjetas que llevan a `/pendientes#…`.
-3. **Planteamiento:** `/solicitudes` explica el proceso de 5 pasos. Se construirá en la Fase 2 (ver `roadmap.md`).
+3. **Servicio de documentos:**
+   1. Registro en `/login` → «Regístrate aquí» → mandante / contratista / subcontratista → datos → inicio.
+   2. «Pedir mis documentos» → 4 pasos → se generan propuestas de los documentos que faltan → aviso al cliente y al equipo.
+   3. El equipo edita (cada guardado es una versión), puede pedir información (el cliente responde en su solicitud) y aprueba cuando no queda ningún «[COMPLETAR…]».
+   4. Al aprobar: PDF con firma del profesional y huella → aviso «Tu documento está listo» → descarga en Mis documentos.

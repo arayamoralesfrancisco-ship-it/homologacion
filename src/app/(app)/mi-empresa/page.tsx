@@ -22,7 +22,7 @@ import { Field, TextInput } from "@/components/fields";
 import { HabilitationBadge } from "@/components/status";
 import {
   formatDate,
-  kindLabel,
+  orgTypeLabel,
   relationshipStatusLabel,
   roleLabel,
 } from "@/components/labels";
@@ -157,7 +157,7 @@ export default async function MiEmpresaPage() {
             <div>
               <h2 className="text-lg font-semibold">{org.legalName}</h2>
               <p className="text-sm text-slate-500">
-                RUT {org.rut} · {kindLabel[org.kind]}
+                RUT {org.rut} · {orgTypeLabel(org)}
                 {role ? ` · Tu rol: ${roleLabel[role]}` : ""}
               </p>
             </div>

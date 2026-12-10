@@ -28,13 +28,13 @@ export class AccessDenied extends Error {
 
 export type AccessContext = {
   userId: string;
-  memberships: { organizationId: string; kind: OrganizationKind; role: MemberRole; legalName: string }[];
+  memberships: { organizationId: string; kind: OrganizationKind; role: MemberRole; legalName: string; isSubcontractor: boolean }[];
 };
 
 export async function getAccessContext(userId: string): Promise<AccessContext> {
   const memberships = await db.membership.findMany({
     where: { userId, user: { active: true } },
-    include: { organization: { select: { kind: true, legalName: true } } },
+    include: { organization: { select: { kind: true, legalName: true, isSubcontractor: true } } },
     orderBy: { createdAt: "asc" },
   });
   return {
@@ -44,6 +44,7 @@ export async function getAccessContext(userId: string): Promise<AccessContext> {
       kind: m.organization.kind,
       role: m.role,
       legalName: m.organization.legalName,
+      isSubcontractor: m.organization.isSubcontractor,
     })),
   };
 }
@@ -63,7 +64,7 @@ function contractScope(ctx: AccessContext): Prisma.ContractWhereInput {
 export function listMyOrganizations(ctx: AccessContext) {
   return db.organization.findMany({
     where: { id: { in: ctx.memberships.map((m) => m.organizationId) } },
-    select: { id: true, kind: true, legalName: true, rut: true },
+    select: { id: true, kind: true, legalName: true, rut: true, isSubcontractor: true },
     orderBy: { legalName: "asc" },
   });
 }

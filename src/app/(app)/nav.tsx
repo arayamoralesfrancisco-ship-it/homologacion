@@ -14,6 +14,7 @@ import {
   House,
   ListChecks,
   LogOut,
+  Inbox,
   Menu,
   Settings,
   ShieldCheck,
@@ -27,11 +28,12 @@ import { logoutAction } from "../login/actions";
 
 type Item = { href: string; label: string; short?: string; icon: LucideIcon; also?: string[]; soon?: boolean };
 type Group = { title?: string; items: Item[] };
-export type NavFlags = { isOrgAdmin: boolean; isPlatformAdmin: boolean; unread: number };
+export type NavFlags = { isOrgAdmin: boolean; isPlatformAdmin: boolean; isTeam: boolean; isClient: boolean; unread: number };
 
 const ITEMS = {
   inicio: { href: "/", label: "Inicio", icon: House },
-  solicitudes: { href: "/solicitudes", label: "Planteamiento y solicitudes", short: "Solicitudes", icon: ClipboardList, soon: true },
+  solicitudes: { href: "/solicitudes", label: "Mis solicitudes", short: "Solicitudes", icon: ClipboardList },
+  equipo: { href: "/equipo", label: "Bandeja del equipo", short: "Bandeja", icon: Inbox },
   documentos: { href: "/documentos", label: "Documentos y expedientes", short: "Documentos", icon: FolderOpen },
   trabajadores: { href: "/trabajadores", label: "Trabajadores", icon: Users, also: ["/asignaciones"] },
   faenas: { href: "/contratos", label: "Faenas y servicios", icon: HardHat, also: ["/homologacion"] },
@@ -52,13 +54,17 @@ function groups(f: NavFlags): Group[] {
     f.isPlatformAdmin && ITEMS.plataforma,
   ].filter((i): i is Item => !!i);
   return [
-    { items: [ITEMS.inicio, ITEMS.solicitudes, ITEMS.documentos, ITEMS.trabajadores, ITEMS.faenas, ITEMS.cumplimiento, ITEMS.informes] },
-    { title: "Tu cuenta", items: [ITEMS.organizacion, ITEMS.avisos, ITEMS.perfil] },
+    ...(f.isTeam ? [{ title: "Equipo Homologa", items: [ITEMS.equipo] }] : []),
+    ...(f.isClient
+      ? [{ items: [ITEMS.inicio, ITEMS.solicitudes, ITEMS.documentos, ITEMS.trabajadores, ITEMS.faenas, ITEMS.cumplimiento, ITEMS.informes] }]
+      : []),
+    { title: "Tu cuenta", items: [...(f.isClient ? [ITEMS.organizacion] : []), ITEMS.avisos, ITEMS.perfil] },
     ...(admin.length ? [{ title: "Administración", items: admin }] : []),
   ];
 }
 
-const MOBILE_TABS: Item[] = [ITEMS.inicio, ITEMS.solicitudes, ITEMS.documentos, ITEMS.cumplimiento];
+const mobileTabs = (f: NavFlags): Item[] =>
+  f.isClient ? [ITEMS.inicio, ITEMS.solicitudes, ITEMS.documentos, ITEMS.cumplimiento] : [ITEMS.equipo, ITEMS.avisos, ITEMS.perfil, ITEMS.inicio];
 
 function isActive(pathname: string, item: Item) {
   if (item.href === "/") return pathname === "/";
@@ -166,7 +172,7 @@ export function MobileNav({ flags }: { flags: NavFlags }) {
     <>
       <nav aria-label="Accesos rápidos" className="fixed inset-x-0 bottom-0 z-30 border-t border-borde bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
         <ul className="grid grid-cols-5">
-          {MOBILE_TABS.map((item) => {
+          {mobileTabs(flags).map((item) => {
             const active = isActive(pathname, item);
             const Icon = item.icon;
             return (

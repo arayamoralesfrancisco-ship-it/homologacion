@@ -52,6 +52,7 @@ export const auditActionLabel: Record<string, string> = {
   COMPANY_HOMOLOGATION_DECIDED: "Decidió la homologación de una empresa",
   COMPANY_PROFILE_UPDATED: "Actualizó los datos de la empresa",
   CONTRACT_CREATED: "Creó un contrato",
+  ACCOUNT_REGISTERED: "Se registró como cliente",
   EVIDENCE_DOWNLOADED: "Descargó un documento",
   EVIDENCE_INTEGRITY_FAILED: "Falla de integridad de un documento",
   EVIDENCE_RETIRED: "Retiró un documento",
@@ -61,6 +62,14 @@ export const auditActionLabel: Record<string, string> = {
   INVITATION_CREATED: "Invitó a una persona",
   INVITATION_REVOKED: "Anuló una invitación",
   LOGIN_FAILED: "Ingreso fallido",
+  PROFESSIONAL_ROLE_GRANTED: "Se sumó al equipo de revisión",
+  SERVICE_CLIENT_REPLIED: "Respondió al equipo",
+  SERVICE_DOCUMENT_APPROVED: "Aprobó y entregó un documento",
+  SERVICE_DOCUMENT_DOWNLOADED: "Descargó un documento entregado",
+  SERVICE_DOCUMENT_EDITED: "Editó una propuesta de documento",
+  SERVICE_DOCUMENT_INTEGRITY_FAILED: "Falla de integridad de un documento entregado",
+  SERVICE_INFO_REQUESTED: "Pidió información al cliente",
+  SERVICE_REQUEST_CREATED: "Pidió documentos",
   LOGIN_LOCKED: "Ingreso bloqueado por intentos",
   LOGIN_OK: "Ingresó",
   // MFA_* y LOGIN_PASSWORD_OK_MFA_PENDING: la verificación en dos pasos se quitó, pero quedan en la auditoría histórica.
@@ -83,3 +92,8 @@ export const auditActionLabel: Record<string, string> = {
   WORKER_CREATED: "Registró un trabajador",
   WORKER_HABILITATION_DECIDED: "Decidió la habilitación de un trabajador",
 };
+
+/** Tipo de cliente visible: la subcontratista se guarda como contratista con una marca. */
+export function orgTypeLabel(o: { kind: "MANDANTE" | "CONTRATISTA"; isSubcontractor?: boolean }) {
+  return o.kind === "MANDANTE" ? "Mandante" : o.isSubcontractor ? "Subcontratista" : "Contratista";
+}

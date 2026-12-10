@@ -6,6 +6,7 @@ import { z } from "zod";
 import { login } from "@/server/auth/login";
 import { SESSION_COOKIE, revokeSession } from "@/server/auth/session";
 import { audit } from "@/server/audit";
+import { setSessionCookie } from "@/server/auth/session-cookie";
 import { getCurrentUser } from "@/server/auth/current";
 
 export type LoginState = { error?: string; email?: string };
@@ -36,16 +37,6 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 
   await setSessionCookie(result.token, result.expiresAt);
   redirect("/");
-}
-
-async function setSessionCookie(token: string, expiresAt: Date) {
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    expires: expiresAt,
-  });
 }
 
 export async function logoutAction() {
