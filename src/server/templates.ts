@@ -1,4 +1,5 @@
 import "server-only";
+import { riohsArticles } from "./templates-riohs";
 
 /**
  * Plantillas de documentos según la legislación chilena de seguridad y salud en el trabajo.
@@ -32,12 +33,16 @@ type Template = { normas: string[]; objetivo: string; alcance: string; responsab
 
 const VERIFICAR = "Verificar el texto vigente de cada norma en bcn.cl antes de aprobar.";
 
+/** Texto del cliente dentro de una frase: «Trabajo en altura» → «trabajo en altura» (respeta siglas como «EPP»). */
+const inSentence = (s: string) => (/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+
 function base(c: TemplateContext) {
   return {
     actividad: c.actividad || blank("actividad o rubro de la empresa"),
     dotacion: c.dotacion ?? blank("número de trabajadores"),
     lugar: c.faena ? `${c.faena}${c.ubicacion ? ` (${c.ubicacion})` : ""}` : blank("faena o centro de trabajo"),
-    tareas: c.tareas || "las tareas propias de la actividad",
+    tareas: c.tareas ? inSentence(c.tareas) : "las tareas propias de la actividad",
+    rubro: c.actividad ? inSentence(c.actividad) : blank("actividad o rubro de la empresa"),
   };
 }
 
@@ -66,25 +71,10 @@ const TEMPLATES: Record<string, (c: TemplateContext) => Template> = {
         ...(menosDe10
           ? ["Nota: con menos de 10 trabajadores permanentes no es obligatorio el reglamento de orden (Código del Trabajo, art. 153), pero sí el de higiene y seguridad (Ley 16.744, art. 67). Se recomienda mantener ambos."]
           : []),
-        "PRIMERA PARTE: NORMAS DE ORDEN",
-        "Título I. Ingreso: requisitos y documentos que debe presentar el postulante.",
-        "Título II. Contrato de trabajo: plazo para escriturarlo y contenido mínimo.",
-        "Título III. Jornada de trabajo, descansos, horas extraordinarias y control de asistencia.",
-        "Título IV. Remuneraciones: forma, lugar y fecha de pago.",
-        "Título V. Obligaciones y prohibiciones de los trabajadores.",
-        "Título VI. Prevención del acoso laboral, sexual y la violencia en el trabajo (Ley 21.643): protocolo de prevención, canal de denuncia, procedimiento de investigación, medidas de resguardo y sanciones.",
-        "Título VII. Igualdad de remuneraciones entre hombres y mujeres y procedimiento de reclamo.",
-        "Título VIII. Sanciones: amonestación verbal, escrita o multa de hasta el 25% de la remuneración diaria (Código del Trabajo, art. 154 n°10 y art. 157), y procedimiento para reclamar.",
-        "",
-        "SEGUNDA PARTE: NORMAS DE HIGIENE Y SEGURIDAD",
-        "Título IX. Obligaciones: usar los elementos de protección personal, informar condiciones y actos inseguros, respetar la señalización y los procedimientos de trabajo seguro.",
-        "Título X. Prohibiciones: trabajar bajo los efectos del alcohol o drogas, retirar protecciones de máquinas, operar equipos sin autorización.",
-        `Título XI. Riesgos de la actividad (${b.actividad}) y sus medidas preventivas, incluidas ${b.tareas}.`,
-        ...(c.quimicos ? ["Título XII. Manejo de sustancias químicas: hojas de datos de seguridad, rotulación y almacenamiento."] : []),
-        "Título XIII. Procedimiento en caso de accidente del trabajo o de trayecto: aviso inmediato, atención en el organismo administrador y denuncia (DIAT).",
-        ...(c.dotacion !== null && c.dotacion > 25 ? ["Título XIV. Comité Paritario de Higiene y Seguridad (obligatorio con más de 25 trabajadores, Ley 16.744, art. 66)."] : []),
-        "",
-        "DIFUSIÓN: poner en conocimiento de los trabajadores 30 días antes de su vigencia, fijar en dos lugares visibles, entregar copia gratuita a cada trabajador y remitir copia a la Seremi de Salud y a la Dirección del Trabajo (Código del Trabajo, arts. 153 y 156).",
+        ...riohsArticles(
+          { empresa: c.empresa, rubro: b.rubro, tareas: b.tareas, dotacion: c.dotacion, quimicos: c.quimicos, peligrosas: c.peligrosas, licencias: c.licencias, exposiciones: c.exposiciones },
+          blank,
+        ),
       ],
       registros: ["Reglamento firmado por el representante legal.", "Comprobantes de entrega a cada trabajador (ver DL-03).", "Constancia de envío a la Seremi de Salud y a la Dirección del Trabajo."],
     };
@@ -106,7 +96,7 @@ const TEMPLATES: Record<string, (c: TemplateContext) => Template> = {
     const b = base(c);
     return {
       normas: ["DS 44 (2024): la entidad empleadora debe contar con una política de seguridad y salud en el trabajo.", "Ley 16.744."],
-      objetivo: `Declarar el compromiso de ${c.empresa} con la seguridad y la salud de sus trabajadores en ${b.actividad}.`,
+      objetivo: `Declarar el compromiso de ${c.empresa} con la seguridad y la salud de sus trabajadores en ${b.rubro}.`,
       alcance: `Todos los trabajadores de ${c.empresa} y las personas que trabajen en sus faenas, incluida ${b.lugar}.`,
       responsables: ["Máxima autoridad de la empresa: firmarla, difundirla y revisarla.", "Jefaturas: aplicarla en su área.", "Trabajadores: conocerla y participar."],
       desarrollo: [

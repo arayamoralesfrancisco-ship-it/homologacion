@@ -24,7 +24,7 @@
 ## Decisiones pendientes (requieren al dueño)
 
 1–3. Resueltas el 2026-12-10 (D12–D14).
-5. **Validar las plantillas (D18):** el abogado y el prevencionista deben revisar una vez cada plantilla. El Reglamento Interno trae la estructura de títulos; el articulado completo lo redacta el abogado.
+5. **Validar las plantillas (D18):** el abogado y el prevencionista deben revisar una vez cada plantilla. El Reglamento Interno trae articulado completo (`src/server/templates-riohs.ts`, ~57 artículos según el tamaño y riesgos del cliente); el abogado debe revisarlo una vez y completar en cada cliente el horario y la forma de pago.
 6. **Avisos por cambio de ley:** no construidos; requieren definir fuentes oficiales y quién las revisa.
 4. **Sección Ayuda:** no hay contenido. Definir si es una página de preguntas frecuentes, un contacto o ambos.
 5. **Logo definitivo:** el actual es provisorio (escudo de Lucide con el nombre). Reemplazar cuando exista diseño de marca.

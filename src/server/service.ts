@@ -41,7 +41,7 @@ export const GENERABLE: Record<string, ProfessionalRole> = {
   "DL-29": "PREVENCIONISTA",
 };
 
-export const TEMPLATE_VERSION = "plantilla-cl-v1";
+export const TEMPLATE_VERSION = "plantilla-cl-v2";
 /** Marca de lo que falta. Un documento con esta marca no se puede aprobar. */
 export { MISSING };
 
@@ -102,7 +102,7 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
       answers: { ...answers, porConfirmar: toConfirm },
       documents: {
         create: toGenerate.map((i) => {
-          const content = buildDraft({ org, need, answers, item: i.requirementVersion, applicability: i.applicability });
+          const content = buildDraft({ org, need, answers, item: i.requirementVersion });
           return {
             organizationId: input.organizationId,
             requirementVersionId: i.requirementVersionId,
@@ -387,13 +387,11 @@ type DraftInput = {
   need: string;
   answers: RequestAnswers;
   item: { originalText: string; explanatoryText: string | null; expectedEvidence: string | null; legalReference: string | null; requirement: { code: string } };
-  applicability: string;
 };
 
 const fill = (v: string | number | null | undefined, what: string) => (v === null || v === undefined || v === "" ? `${MISSING}: ${what}]` : String(v));
 
-const antecedentes = (need: string, answers: RequestAnswers, applicability: string) => [
-  ...(applicability === "REVISION" ? ["", "Aplicabilidad: requiere confirmación del profesional con los antecedentes del cliente."] : []),
+const antecedentes = (need: string, answers: RequestAnswers) => [
   "",
   "ANTECEDENTES ENTREGADOS POR EL CLIENTE",
   `Necesidad: ${need}`,
@@ -403,7 +401,7 @@ const antecedentes = (need: string, answers: RequestAnswers, applicability: stri
 ];
 
 /** Borrador a partir de los datos del cliente y la plantilla según la ley chilena; lo que falta queda marcado. */
-export function buildDraft({ org, need, answers, item, applicability }: DraftInput) {
+export function buildDraft({ org, need, answers, item }: DraftInput) {
   const tipo = org.kind === "MANDANTE" ? "Mandante" : org.isSubcontractor ? "Subcontratista" : "Contratista";
   const p = org.companyProfile;
   const fromTemplate = renderTemplate(item.requirement.code, item.originalText, {
@@ -422,7 +420,7 @@ export function buildDraft({ org, need, answers, item, applicability }: DraftInp
     licencias: p?.cargosRequierenLicencias ?? null,
     peligrosas: p?.tareasConProcedimiento ?? null,
   });
-  if (fromTemplate) return [fromTemplate, ...antecedentes(need, answers, applicability)].join("\n");
+  if (fromTemplate) return [fromTemplate, ...antecedentes(need, answers)].join("\n");
   return [
     item.originalText.toUpperCase(),
     "",
@@ -437,7 +435,6 @@ export function buildDraft({ org, need, answers, item, applicability }: DraftInp
     "",
     "2. REFERENCIA NORMATIVA",
     `${item.legalReference ?? fill(null, "referencia normativa")} (verificar texto vigente en fuente oficial antes de aprobar).`,
-    ...(applicability === "REVISION" ? ["Aplicabilidad: requiere confirmación del profesional con los antecedentes del cliente."] : []),
     "",
     "3. ALCANCE Y RESPONSABLES",
     `${MISSING}: a quién aplica, cargos responsables y su función]`,

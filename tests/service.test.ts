@@ -182,7 +182,8 @@ describe("Plantillas según la ley chilena", () => {
       expect(text, code).not.toBeNull();
       expect(text).toContain("Andamios del Sur SpA");
       expect(text).toContain("MARCO NORMATIVO");
-      expect(text!.split(MISSING).length - 1, code).toBe(1); // solo el representante legal
+      // Solo el representante legal; el reglamento interno además pide horario y forma de pago.
+      expect(text!.split(MISSING).length - 1, code).toBe(code === "DL-02" ? 3 : 1);
     }
   });
 
@@ -191,5 +192,12 @@ describe("Plantillas según la ley chilena", () => {
     expect(renderTemplate("DL-02", "RIOHS", ctx)).toContain("Comité Paritario");
     expect(renderTemplate("DL-02", "RIOHS", { ...ctx, dotacion: 5 })).toContain("menos de 10 trabajadores");
     expect(renderTemplate("DL-02", "RIOHS", { ...ctx, actividad: null })).toContain(`${MISSING}: actividad`);
+    const riohs = renderTemplate("DL-02", "RIOHS", ctx)!;
+    expect(riohs).toMatch(/Artículo 1\. /);
+    expect(riohs).toContain("LEY 21.643");
+    expect(riohs).toContain("trabajo en altura"); // texto del cliente en minúscula dentro de la frase
+    expect(riohs).toContain("arnés de seguridad"); // declaró tareas peligrosas
+    expect(renderTemplate("DL-02", "RIOHS", { ...ctx, peligrosas: false })).not.toContain("arnés de seguridad");
+    expect(renderTemplate("DL-02", "RIOHS", { ...ctx, dotacion: 10 })).not.toContain("COMITÉ PARITARIO");
   });
 });

@@ -29,6 +29,8 @@ export default async function EquipoDocumentoPage({ params }: PageProps<"/equipo
   const st = teamDocStatus[doc.status];
   const delivered = doc.status === "ENTREGADO";
   const myTurn = doc.reviewerRole === role;
+  const answers = doc.request.answers as { porConfirmar?: string[] };
+  const porConfirmar = answers.porConfirmar?.includes(doc.code);
 
   return (
     <div className="space-y-6">
@@ -40,6 +42,12 @@ export default async function EquipoDocumentoPage({ params }: PageProps<"/equipo
         description={`${doc.code} · lo aprueba: ${roleName[doc.reviewerRole]} · plantilla ${doc.templateVersion} · versión ${current.version}`}
         actions={<StatusPill tone={st.tone}>{st.label}</StatusPill>}
       />
+
+      {!delivered && porConfirmar && (
+        <Alert tone="warn" title="Confirma si este documento le corresponde al cliente">
+          Con las respuestas del cliente no se pudo decidir si le aplica. Revísalo antes de aprobar; si no corresponde, pídele información al cliente.
+        </Alert>
+      )}
 
       {delivered ? (
         <Alert tone="ok" title="Aprobado y entregado">
