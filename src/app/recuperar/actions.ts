@@ -10,5 +10,5 @@ export async function requestResetAction(_: FormState, fd: FormData): Promise<Fo
   if (!email.success) return { error: "Escribe un correo válido." };
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   await requestPasswordReset(email.data, ip);
-  return { ok: "Si ese correo está registrado, te enviamos un enlace. Revisa tu correo (también la carpeta de spam)." };
+  return { ok: "Listo. Si ese correo está registrado, avisamos al administrador de tu empresa y a Homologa Prevención. Te harán llegar un enlace para crear tu contraseña nueva." };
 }

@@ -12,8 +12,8 @@ export const metadata: Metadata = { title: "¿Olvidaste tu contraseña? · Homol
 export default async function RecuperarPage() {
   if (await getCurrentUser()) redirect("/");
   return (
-    <AuthShell title="¿Olvidaste tu contraseña?" subtitle="Escribe tu correo y te enviamos un enlace para crear una nueva.">
-      <ActionForm action={requestResetAction} submitLabel="Enviarme el enlace" pendingLabel="Enviando…" big>
+    <AuthShell title="¿Olvidaste tu contraseña?" subtitle="Escribe tu correo. Avisaremos al administrador de tu empresa para que te dé un enlace y crees una contraseña nueva.">
+      <ActionForm action={requestResetAction} submitLabel="Pedir contraseña nueva" pendingLabel="Enviando…" big>
         <label className="block">
           <span className="text-base font-semibold text-slate-800">Tu correo</span>
           <input name="email" type="email" autoComplete="email" required className={inputClass} />
