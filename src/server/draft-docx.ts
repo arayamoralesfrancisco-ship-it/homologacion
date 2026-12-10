@@ -16,13 +16,15 @@ export async function draftDocx(title: string, content: string) {
     );
     return new Paragraph({ children: runs, spacing: { after: bold ? 120 : 80, before: bold ? 200 : 0 } });
   };
+  const [first, ...rest] = content.split("\n");
   const doc = new Document({
     styles: { default: { document: { run: { font: "Arial", size: 22 } } } },
     sections: [
       {
         children: [
-          new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 300 }, children: [new TextRun({ text: title.toUpperCase(), bold: true, size: 28 })] }),
-          ...content.split("\n").map(paragraph),
+          // El borrador ya empieza con el título: se muestra centrado y grande, sin repetirlo.
+          new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 300 }, children: [new TextRun({ text: first.trim() || title.toUpperCase(), bold: true, size: 28 })] }),
+          ...rest.map(paragraph),
         ],
       },
     ],
