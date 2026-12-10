@@ -29,6 +29,7 @@ export async function submitRequestAction(_: FormState, fd: FormData): Promise<F
         inicio: text(fd, "inicio"),
         trabajadores: text(fd, "trabajadores"),
         tareasCriticas: text(fd, "tareasCriticas"),
+        comentarios: text(fd, "comentarios"),
       },
       // Solo los datos que se preguntan aquí; el resto del perfil de la empresa no se toca.
       profile: {

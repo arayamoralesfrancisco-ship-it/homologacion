@@ -50,6 +50,12 @@ export default async function EquipoSolicitudPage({ params }: PageProps<"/equipo
         <Card>
           <h2 className="text-xl font-extrabold text-marino">Lo que pidió el cliente</h2>
           <p className="mt-2 text-lg">«{r.need}»</p>
+          {typeof answers.comentarios === "string" && answers.comentarios && (
+            <div className="mt-3 rounded-2xl bg-amber-50 p-3">
+              <p className="text-sm font-bold text-amber-900">Además nos contó:</p>
+              <p className="text-base">«{answers.comentarios}»</p>
+            </div>
+          )}
           <dl className="mt-4 space-y-1 text-base">
             {Object.entries(ANSWER_LABELS)
               .filter(([k]) => answers[k])

@@ -133,6 +133,9 @@ export function RequestWizard({ organizationId, type, profile }: WizardProps) {
         <Labeled label="¿Qué tareas harán?" hint="Ejemplo: trabajo en altura, soldadura, manejo de camiones.">
           <textarea name="tareasCriticas" rows={3} className={inputClass} />
         </Labeled>
+        <Labeled label="¿Algo más que quieras contarnos?" hint="Opcional. Por ejemplo: es urgente, el mandante pide algo especial, o ya tienes algunos documentos.">
+          <textarea name="comentarios" rows={4} maxLength={2000} className={`${inputClass} text-lg`} />
+        </Labeled>
       </Step>
 
       <Step n={3} step={step} title="Revisa y envía" help="Así nos llega tu solicitud. Puedes volver atrás para cambiar algo.">
@@ -236,5 +239,6 @@ function buildSummary(fd: FormData): [string, string][] {
   if (t("inicio")) rows.push(["Inicio", t("inicio")]);
   if (t("trabajadores")) rows.push(["Personas en la obra", t("trabajadores")]);
   if (t("tareasCriticas")) rows.push(["Tareas", t("tareasCriticas")]);
+  if (t("comentarios")) rows.push(["Algo más", t("comentarios")]);
   return rows;
 }

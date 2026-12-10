@@ -59,6 +59,7 @@ export type RequestAnswers = {
   inicio?: string;
   trabajadores?: string;
   tareasCriticas?: string;
+  comentarios?: string; // «¿Algo más que quieras contarnos?», al final del formulario
 };
 
 export type SubmitInput = {
@@ -84,6 +85,7 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
     inicio: clip(input.answers.inicio, 40),
     trabajadores: clip(input.answers.trabajadores, 20),
     tareasCriticas: clip(input.answers.tareasCriticas, 1000),
+    comentarios: clip(input.answers.comentarios, 2000),
   };
 
   // Los datos de la empresa alimentan el motor de reglas: con ellos se sabe qué documentos le corresponden.
@@ -525,6 +527,7 @@ export function buildDraft({ org, need, answers, item }: DraftInput) {
     ...(answers.inicio ? [`Inicio estimado: ${answers.inicio}`] : []),
     ...(answers.trabajadores ? [`Trabajadores en la faena: ${answers.trabajadores}`] : []),
     ...(answers.tareasCriticas ? [`Tareas críticas declaradas: ${answers.tareasCriticas}`] : []),
+    ...(answers.comentarios ? [`Comentarios del cliente: ${answers.comentarios}`] : []),
   ].join("\n");
 }
 
