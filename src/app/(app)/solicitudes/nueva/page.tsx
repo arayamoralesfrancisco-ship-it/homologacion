@@ -3,11 +3,12 @@ import { Building2 } from "lucide-react";
 import { requireAccess } from "@/server/auth/current";
 import { db } from "@/server/db";
 import { EmptyState } from "@/components/ui/cards";
+import { Alert } from "@/components/ui/alert";
 import { RequestWizard } from "./wizard";
 
 export const metadata: Metadata = { title: "Pedir documentos · Homologa Prevención" };
 
-export default async function NuevaSolicitudPage() {
+export default async function NuevaSolicitudPage({ searchParams }: PageProps<"/solicitudes/nueva">) {
   const { ctx } = await requireAccess();
   const m = ctx.memberships.find((x) => x.role === "ORG_ADMIN");
   if (!m)
@@ -18,7 +19,12 @@ export default async function NuevaSolicitudPage() {
     );
   const p = await db.companyProfile.findUnique({ where: { organizationId: m.organizationId } });
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl space-y-6">
+      {(await searchParams).bienvenida === "1" && (
+        <Alert tone="ok" title="¡Tu cuenta está lista!">
+          Responde estas preguntas y nosotros creamos todos tus documentos. No necesitas tener nada preparado.
+        </Alert>
+      )}
       <RequestWizard
         organizationId={m.organizationId}
         type={m.kind === "MANDANTE" ? "mandante" : m.isSubcontractor ? "subcontratista" : "contratista"}

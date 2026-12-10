@@ -4,22 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  BarChart3,
   Bell,
   Building2,
   CreditCard,
   FilePlus2,
   FolderOpen,
-  HardHat,
   House,
-  ListChecks,
   LogOut,
   Inbox,
   Menu,
   Settings,
   ShieldCheck,
   UserCircle,
-  Users,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -28,17 +24,13 @@ import { logoutAction } from "../login/actions";
 
 type Item = { href: string; label: string; short?: string; icon: LucideIcon; also?: string[]; soon?: boolean };
 type Group = { title?: string; items: Item[] };
-export type NavFlags = { isOrgAdmin: boolean; isPlatformAdmin: boolean; isTeam: boolean; isClient: boolean; isMandante: boolean; unread: number };
+export type NavFlags = { isOrgAdmin: boolean; isPlatformAdmin: boolean; isTeam: boolean; isClient: boolean; unread: number };
 
 const ITEMS = {
   inicio: { href: "/", label: "Inicio", icon: House },
   pedir: { href: "/solicitudes/nueva", label: "Pedir documentos", short: "Pedir", icon: FilePlus2 },
   misDocumentos: { href: "/documentos", label: "Mis documentos", short: "Documentos", icon: FolderOpen, also: ["/solicitudes"] },
   equipo: { href: "/equipo", label: "Bandeja del equipo", short: "Bandeja", icon: Inbox },
-  trabajadores: { href: "/trabajadores", label: "Trabajadores", icon: Users, also: ["/asignaciones"] },
-  faenas: { href: "/contratos", label: "Faenas y servicios", icon: HardHat, also: ["/homologacion"] },
-  cumplimiento: { href: "/pendientes", label: "Control de documentos", short: "Control", icon: ListChecks, also: ["/requisitos"] },
-  informes: { href: "/informes", label: "Informes", icon: BarChart3 },
   organizacion: { href: "/mi-empresa", label: "Mi empresa", icon: Building2 },
   avisos: { href: "/avisos", label: "Avisos", icon: Bell },
   perfil: { href: "/cuenta", label: "Mi perfil", icon: UserCircle },
@@ -53,20 +45,15 @@ function groups(f: NavFlags): Group[] {
     f.isOrgAdmin && ITEMS.suscripcion,
     f.isPlatformAdmin && ITEMS.plataforma,
   ].filter((i): i is Item => !!i);
-  // El cliente ve lo esencial: pedir, descargar y sus avisos. El resto queda en «Más herramientas».
-  const tools = f.isMandante
-    ? [ITEMS.informes, ITEMS.organizacion]
-    : [ITEMS.trabajadores, ITEMS.faenas, ITEMS.cumplimiento, ITEMS.informes, ITEMS.organizacion];
-  const mandanteMain = f.isMandante ? [{ ...ITEMS.faenas, label: "Faenas y contratistas" }, { ...ITEMS.cumplimiento, label: "Control de contratistas" }] : [];
   return [
     ...(f.isTeam ? [{ title: "Equipo Homologa", items: [ITEMS.equipo] }] : []),
     ...(f.isClient
       ? [
-          { items: [ITEMS.inicio, ...(f.isOrgAdmin ? [ITEMS.pedir] : []), ITEMS.misDocumentos, ...mandanteMain, ITEMS.avisos] },
-          { title: "Más herramientas", items: tools },
+          // El cliente solo pide (responde preguntas), sigue y descarga: nunca sube documentos.
+          { items: [ITEMS.inicio, ...(f.isOrgAdmin ? [ITEMS.pedir] : []), ITEMS.misDocumentos, ITEMS.avisos] },
         ]
       : []),
-    { title: "Tu cuenta", items: [...(f.isClient ? [] : [ITEMS.avisos]), ITEMS.perfil] },
+    { title: "Tu cuenta", items: [...(f.isClient ? [ITEMS.organizacion] : [ITEMS.avisos]), ITEMS.perfil] },
     ...(admin.length ? [{ title: "Administración", items: admin }] : []),
   ];
 }

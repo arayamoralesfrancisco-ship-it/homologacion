@@ -20,8 +20,8 @@ export default function PrivacidadPage() {
         </li>
         <li>De las empresas: razón social, RUT y datos de contacto.</li>
         <li>
-          De los trabajadores: los datos y documentos que su empleador sube para
-          acreditar el cumplimiento.
+          De la solicitud: las respuestas que la empresa entrega para que
+          preparemos sus documentos.
         </li>
         <li>Registro de acciones (auditoría): quién hizo qué y cuándo.</li>
       </ul>
@@ -29,8 +29,8 @@ export default function PrivacidadPage() {
         Para qué los usamos
       </h2>
       <p>
-        Solo para prestar el servicio: revisar documentos, homologar empresas,
-        habilitar trabajadores, avisar vencimientos y emitir informes.
+        Solo para prestar el servicio: preparar, firmar y entregar los documentos
+        de prevención que la empresa pide.
       </p>
       <h2 className="text-lg font-semibold text-slate-900">Quién los ve</h2>
       <p>

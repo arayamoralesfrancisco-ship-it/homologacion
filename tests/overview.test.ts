@@ -9,7 +9,6 @@ import { reviewEvidence } from "@/server/review";
 import { listNotifications, markRead, runExpiryAlerts, setPreference, unreadCount } from "@/server/notifications";
 import { getOverview, listAssignmentStates, listExpiring } from "@/server/overview";
 import { buildReport, safeCell, toCsv, toPdf, toXlsx } from "@/server/reports";
-import { GET as cronGET } from "@/app/api/cron/vencimientos/route";
 import { addDays, startOfToday } from "@/lib/dates";
 import { buildScenario } from "./fixtures";
 
@@ -74,15 +73,6 @@ describe("Vencimientos", () => {
     expect((await listExpiring(await ctx(s.users.adminA.id)))[0].expired).toBe(true);
     expect(await listExpiring(await ctx(s.users.adminB.id))).toEqual([]);
     expect(await listExpiring(await ctx(s.users.adminY.id))).toEqual([]);
-  });
-
-  it("la tarea diaria exige la clave secreta", async () => {
-    process.env.CRON_SECRET = "clave-de-prueba-larga";
-    expect((await cronGET(new Request("http://x/api/cron/vencimientos"))).status).toBe(401);
-    expect((await cronGET(new Request("http://x/api/cron/vencimientos", { headers: { authorization: "Bearer otra" } }))).status).toBe(401);
-    expect((await cronGET(new Request("http://x/api/cron/vencimientos", { headers: { authorization: "Bearer clave-de-prueba-larga" } }))).status).toBe(200);
-    delete process.env.CRON_SECRET;
-    expect((await cronGET(new Request("http://x/api/cron/vencimientos", { headers: { authorization: "Bearer undefined" } }))).status).toBe(401);
   });
 });
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Download, FilePlus2, FileText, FolderOpen, ScanSearch, Users } from "lucide-react";
+import { ArrowRight, CheckCircle2, Download, FilePlus2, FolderOpen } from "lucide-react";
 import { requireAccess } from "@/server/auth/current";
 import { formatDate } from "@/components/labels";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,30 +12,12 @@ import { signersById } from "@/server/professional";
 
 export const metadata: Metadata = { title: "Mis documentos · Homologa Prevención" };
 
-type Entry = { href: string; title: string; text: string; icon: typeof FileText };
-
 export default async function DocumentosHubPage() {
   const { ctx } = await requireAccess();
   const [delivered, requests] = await Promise.all([listDelivered(ctx), listRequests(ctx)]);
   const signers = await signersById(delivered.map((d) => d.approvedById));
   const open = requests.filter((r) => r.status !== "ENTREGADA");
   const canRequest = ctx.memberships.some((m) => m.role === "ORG_ADMIN");
-  const many = ctx.memberships.length > 1;
-  const entries: Entry[] = [];
-  for (const m of ctx.memberships) {
-    entries.push({
-      href: `/mi-empresa/documentos?org=${m.organizationId}`,
-      title: many ? `Documentos de ${m.legalName}` : "Documentos de tu empresa",
-      text: "Los que tú cargaste: reglamento interno, matriz de riesgos y otros.",
-      icon: FileText,
-    });
-  }
-  if (ctx.memberships.some((m) => m.kind === "CONTRATISTA")) {
-    entries.push({ href: "/trabajadores", title: "Documentos de tus trabajadores", text: "La carpeta de cada persona para entrar a la faena.", icon: Users });
-  }
-  if (ctx.memberships.some((m) => m.kind === "MANDANTE")) {
-    entries.push({ href: "/pendientes#revisar", title: "Documentos por revisar", text: "Lo que tus contratistas cargaron y espera tu revisión.", icon: ScanSearch });
-  }
   const pedir = canRequest && (
     <Link href="/solicitudes/nueva" className={`${buttonClass.bigGreen} sm:w-auto`}>
       <FilePlus2 className="size-6" aria-hidden /> Pedir documentos
@@ -103,27 +85,6 @@ export default async function DocumentosHubPage() {
         )}
       </section>
 
-      {entries.length > 0 && (
-        <section aria-labelledby="otros" className="space-y-3">
-          <h2 id="otros" className="text-lg font-semibold text-slate-700">
-            Otros documentos
-          </h2>
-          <ul className="grid gap-3 md:grid-cols-2">
-            {entries.map((e) => (
-              <li key={e.href}>
-                <Link href={e.href} className="flex min-h-11 gap-3 rounded-2xl border border-borde bg-superficie p-4 hover:shadow-sm">
-                  <e.icon className="mt-0.5 size-5 shrink-0 text-marino" aria-hidden />
-                  <span className="flex-1">
-                    <span className="block font-medium text-marino">{e.title}</span>
-                    <span className="block text-sm text-slate-600">{e.text}</span>
-                  </span>
-                  <ArrowRight className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }

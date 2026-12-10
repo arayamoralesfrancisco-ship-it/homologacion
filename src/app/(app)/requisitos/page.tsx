@@ -2,10 +2,8 @@ import Link from "next/link";
 import { requireAccess } from "@/server/auth/current";
 import {
   listCatalogSources,
-  listMandanteRequirements,
   listMasterCatalog,
 } from "@/server/catalog/service";
-import { MandanteRequirements } from "./mandante-requirements";
 import { formatDate } from "@/components/labels";
 
 const levelLabel = {
@@ -17,12 +15,8 @@ const levelLabel = {
 } as const;
 
 export default async function RequisitosPage() {
-  const { ctx } = await requireAccess();
-  const [catalog, { sources, notes, lastImport }, own] = await Promise.all([
-    listMasterCatalog(),
-    listCatalogSources(),
-    listMandanteRequirements(ctx),
-  ]);
+  await requireAccess();
+  const [catalog, { sources, notes, lastImport }] = await Promise.all([listMasterCatalog(), listCatalogSources()]);
   const groups = [
     {
       title: "Checklist de ingreso del trabajador",
@@ -51,8 +45,6 @@ export default async function RequisitosPage() {
           Probar las reglas
         </Link>
       </div>
-
-      <MandanteRequirements data={own} />
 
       {catalog.length === 0 && (
         <p className="text-slate-600">

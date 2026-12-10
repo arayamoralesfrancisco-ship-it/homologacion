@@ -16,7 +16,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     isPlatformAdmin: user.isPlatformAdmin,
     isTeam: !!role,
     isClient: ctx.memberships.length > 0,
-    isMandante: ctx.memberships.some((m) => m.kind === "MANDANTE"),
     unread,
   };
   const org = ctx.memberships[0];
