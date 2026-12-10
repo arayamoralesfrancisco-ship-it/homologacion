@@ -33,13 +33,7 @@ Guía paso a paso. Los pasos marcados **(dueño)** requieren tu cuenta. Nunca pe
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | Correo de «¿Olvidaste tu contraseña?». Gmail: `smtp.gmail.com`, 465, la cuenta y una contraseña de aplicación. Resend: `smtp.resend.com`, 465, `resend`, la API key. Sin ellas el correo no sale |
 | `MAIL_FROM` | Remitente, p. ej. `Homologa Prevención <no-responder@tu-dominio.cl>` (con Gmail, opcional) |
 | `APP_URL` | Dirección pública para los enlaces del correo (opcional en Vercel: usa el dominio de producción) |
-| `S3_ENDPOINT` | Endpoint de Supabase Storage |
-| `S3_REGION` | Región que muestra Supabase |
-| `S3_BUCKET` | `documentos` |
-| `S3_ACCESS_KEY_ID` | Clave de acceso S3 |
-| `S3_SECRET_ACCESS_KEY` | Secreto de acceso S3 |
-
-Sin `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY`, los archivos se guardan dentro de la base de datos (tabla `stored_files`, solo inserción). Sirve para empezar; el plan gratuito de Supabase tiene 500 MB en total. Al acercarse al límite, configurar las claves (Supabase → Storage → S3 Connection → New access key) y migrar los archivos.
+| `BLOB_READ_WRITE_TOKEN` | La crea Vercel al conectar el almacén privado «homologa-archivos» (Storage → Blob). Sin ella, los archivos van a la base de datos (tabla `stored_files`) |
 | `AI_PROVIDER` | Vacío (desactivada) o `demo` |
 
 **Equipo (prevencionista y abogado):** cada integrante se crea con
@@ -67,7 +61,7 @@ Las variables de base y almacenamiento están solo en *Production*. Las vistas p
 2. Prueba de humo:
    1. Ingresar con el administrador de la plataforma.
    3. En **Plataforma**, crear una mandante y una contratista, vincularlas, e invitar a sus administradores (copiar el enlace).
-   4. Como contratista, registrar un trabajador de prueba, asignarlo y **subir un PDF**. Si falla con «NotImplemented», definir `S3_CONDITIONAL_PUT=0` y volver a publicar.
+   4. Como contratista, registrar un trabajador de prueba, asignarlo y **subir un PDF**.
    5. Como mandante, revisar y aprobar ese documento.
    6. Verificar que `/api/cron/vencimientos` sin clave responde 401. La tarea diaria (10:17 UTC) aparece en **Settings → Cron Jobs**.
 3. Dominio propio (opcional): **Settings → Domains**. Vercel emite el certificado TLS.

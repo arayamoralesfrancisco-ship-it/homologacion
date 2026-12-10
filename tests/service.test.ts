@@ -22,6 +22,7 @@ import {
   saveDocumentContent,
   submitRequest,
   teamInbox,
+  MAX_REQUESTS_PER_DAY,
 } from "@/server/service";
 import { buildScenario, PASSWORD } from "./fixtures";
 
@@ -107,6 +108,11 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     const second = await submit();
     expect(await db.serviceDocument.count({ where: { requestId: second } })).toBe(0);
     expect(await db.serviceDocument.count({ where: { organizationId: s.orgs.contratistaX.id } })).toBe(n);
+  });
+
+  it("limita las solicitudes diarias de una empresa", async () => {
+    for (let i = 0; i < MAX_REQUESTS_PER_DAY; i++) await submit();
+    await expect(submit()).rejects.toThrow("varias solicitudes hoy");
   });
 
   it("una empresa no ve solicitudes de otra; solo el equipo ve la bandeja", async () => {

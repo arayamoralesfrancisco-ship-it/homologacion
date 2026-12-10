@@ -73,9 +73,14 @@ const clip = (s: string | undefined, n: number) => (s ?? "").trim().slice(0, n);
 
 // ---------- Cliente ----------
 
+/** Tope por empresa: evita que se llene la bandeja del prevencionista. */
+export const MAX_REQUESTS_PER_DAY = 3;
+
 export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
   const m = ctx.memberships.find((x) => x.organizationId === input.organizationId);
   if (!m || m.role !== "ORG_ADMIN") throw new AccessDenied();
+  const today = await db.serviceRequest.count({ where: { organizationId: input.organizationId, createdAt: { gt: new Date(Date.now() - 24 * 3600 * 1000) } } });
+  if (today >= MAX_REQUESTS_PER_DAY) throw new ValidationError("Ya enviaste varias solicitudes hoy. Si necesitas algo más, escríbenos en una de ellas.");
   const need = clip(input.need, 2000);
   if (need.length < 10) throw new ValidationError("Cuéntanos con un poco más de detalle qué necesitas.");
   const answers: RequestAnswers = {
@@ -222,15 +227,16 @@ async function requireTeam(ctx: AccessContext) {
 
 export async function teamInbox(ctx: AccessContext) {
   const role = await requireTeam(ctx);
-  const requests = await db.serviceRequest.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    include: {
-      organization: { select: { legalName: true, kind: true, isSubcontractor: true } },
-      documents: { select: { status: true, reviewerRole: true } },
-    },
-  });
-  return { role, requests };
+  const include = {
+    organization: { select: { legalName: true, kind: true, isSubcontractor: true } },
+    documents: { select: { status: true, reviewerRole: true } },
+  } as const;
+  // Todas las abiertas (nunca se pierde una pendiente) y solo las últimas entregadas.
+  const [open, done] = await Promise.all([
+    db.serviceRequest.findMany({ where: { status: { not: "ENTREGADA" } }, orderBy: { createdAt: "desc" }, include }),
+    db.serviceRequest.findMany({ where: { status: "ENTREGADA" }, orderBy: { createdAt: "desc" }, take: 50, include }),
+  ]);
+  return { role, requests: [...open, ...done] };
 }
 
 export async function getRequestForTeam(ctx: AccessContext, id: string) {

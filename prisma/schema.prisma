@@ -63,8 +63,8 @@ model Organization {
   habilitationDecisions  HabilitationDecision[]
   invitations            Invitation[]
   /// Se registró como subcontratista. Opera como contratista; solo cambia la etiqueta y las preguntas.
-  isSubcontractor     Boolean                  @default(false) @map("is_subcontractor")
-  serviceRequests     ServiceRequest[]
+  isSubcontractor        Boolean                  @default(false) @map("is_subcontractor")
+  serviceRequests        ServiceRequest[]
   /// La empresa autoriza usar la ayuda de IA sobre SUS documentos (desactivado por defecto).
   aiAssistEnabled        Boolean                  @default(false) @map("ai_assist_enabled")
   subscriptions          Subscription[]           @relation("Subscriber")
@@ -204,6 +204,7 @@ model Contract {
   @@unique([mandanteId, code])
   @@index([contratistaId])
   @@index([relationshipId])
+  @@index([relationshipId, mandanteId, contratistaId])
   @@map("contracts")
 }
 
@@ -296,6 +297,7 @@ model RequirementSource {
 
   importRun ImportRun? @relation(fields: [importRunId], references: [id], onDelete: Restrict)
 
+  @@index([importRunId])
   @@map("requirement_sources")
 }
 
@@ -337,6 +339,8 @@ model Requirement {
   linksTo   RequirementLink[]    @relation("LinkTo")
 
   @@index([ownerOrganizationId])
+  @@index([scopeContractId])
+  @@index([scopeSiteId])
   @@map("requirements")
 }
 
@@ -372,6 +376,7 @@ model RequirementVersion {
   checklistItems ChecklistItem[]
 
   @@unique([requirementId, version])
+  @@index([importRunId])
   @@map("requirement_versions")
 }
 
@@ -385,6 +390,7 @@ model RequirementLink {
   to   Requirement @relation("LinkTo", fields: [toId], references: [id], onDelete: Restrict)
 
   @@id([fromId, toId])
+  @@index([toId])
   @@map("requirement_links")
 }
 
@@ -428,6 +434,7 @@ model TemplateVersion {
   checklists Checklist[]
 
   @@unique([templateId, version])
+  @@index([importRunId])
   @@map("template_versions")
 }
 
@@ -441,6 +448,7 @@ model TemplateItem {
 
   @@id([templateVersionId, requirementVersionId])
   @@unique([templateVersionId, position])
+  @@index([requirementVersionId])
   @@map("template_items")
 }
 
@@ -543,6 +551,7 @@ model WorkerAssignment {
 
   @@index([workerId])
   @@index([contractId])
+  @@index([siteId])
   @@map("worker_assignments")
 }
 
@@ -563,6 +572,7 @@ model Checklist {
   items           ChecklistItem[]
 
   @@index([organizationId])
+  @@index([templateVersionId])
   @@map("checklists")
 }
 
@@ -586,6 +596,7 @@ model ChecklistItem {
   evidence           EvidenceDocument?
 
   @@unique([checklistId, requirementVersionId])
+  @@index([requirementVersionId])
   @@map("checklist_items")
 }
 
@@ -705,6 +716,8 @@ model ReviewResponse {
   organization Organization   @relation("ReviewResponseOrg", fields: [organizationId], references: [id], onDelete: Restrict)
   author       User           @relation("ReviewResponseAuthor", fields: [authorId], references: [id], onDelete: Restrict)
 
+  @@index([authorId])
+  @@index([organizationId])
   @@map("review_responses")
 }
 
@@ -738,6 +751,7 @@ model HabilitationDecision {
 
   @@index([assignmentId, createdAt])
   @@index([relationshipId, createdAt])
+  @@index([mandanteId])
   @@map("habilitation_decisions")
 }
 
@@ -805,6 +819,7 @@ model LoginChallenge {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@map("login_challenges")
 }
 
@@ -839,6 +854,7 @@ model PasswordReset {
 
   user User @relation("ResetFor", fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@map("password_resets")
 }
 
@@ -975,6 +991,8 @@ model RelationshipInvitation {
 
   @@index([contratistaId, status])
   @@index([mandanteId, status])
+  @@index([decidedById])
+  @@index([invitedById])
   @@map("relationship_invitations")
 }
 
@@ -1090,12 +1108,12 @@ model ServiceDocumentFile {
 
 /// Conversación entre el equipo y el cliente dentro de una solicitud.
 model ServiceMessage {
-  id          String   @id @default(uuid()) @db.Uuid
-  requestId   String   @map("request_id") @db.Uuid
-  authorId    String   @map("author_id") @db.Uuid
-  fromTeam    Boolean  @map("from_team")
-  text        String
-  createdAt   DateTime @default(now()) @map("created_at")
+  id        String   @id @default(uuid()) @db.Uuid
+  requestId String   @map("request_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  fromTeam  Boolean  @map("from_team")
+  text      String
+  createdAt DateTime @default(now()) @map("created_at")
 
   request ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
 
