@@ -49,8 +49,8 @@ export default async function EquipoDocumentoPage({ params }: PageProps<"/equipo
           </a>
         </Alert>
       ) : missing > 0 ? (
-        <Alert tone="warn" title={`Quedan ${missing} partes por completar`}>
-          Reemplaza cada «[COMPLETAR…]» con el contenido que corresponde. Revisa también la referencia normativa en la fuente oficial. No se puede aprobar mientras quede alguna.
+        <Alert tone="warn" title={missing === 1 ? "Queda 1 parte por completar" : `Quedan ${missing} partes por completar`}>
+          Reemplaza «[COMPLETAR…]» con el contenido que corresponde. Revisa también la referencia normativa en la fuente oficial. No se puede aprobar mientras quede alguna.
         </Alert>
       ) : (
         <Alert tone="info" title="Listo para aprobar">

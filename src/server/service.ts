@@ -466,7 +466,7 @@ async function renderPdf(d: { title: string; org: { legalName: string; rut: stri
   let page = pdf.addPage([W, H]);
   let y = H - M;
   const line = (text: string, f = font, size = SIZE, color = rgb(0.06, 0.15, 0.27)) => {
-    if (y < M + 40) {
+    if (y < M + 10) {
       page = pdf.addPage([W, H]);
       y = H - M;
     }
@@ -475,6 +475,8 @@ async function renderPdf(d: { title: string; org: { legalName: string; rut: stri
   };
   const wrap = (text: string, f = font, size = SIZE) => {
     for (const para of winAnsi(text).split("\n")) {
+      // Títulos (todo en mayúsculas, p. ej. «1. OBJETIVO») en negrita; el resto del párrafo igual en todas sus líneas.
+      const pf = f === font && /^(\d+\.\s)?[A-Z\xC0-\xDE\s:,.()]{5,}$/.test(para.trim()) ? bold : f;
       if (!para.trim()) {
         y -= LH / 2;
         continue;
@@ -483,17 +485,22 @@ async function renderPdf(d: { title: string; org: { legalName: string; rut: stri
       for (const word of para.split(/\s+/)) {
         const next = cur ? `${cur} ${word}` : word;
         if (f.widthOfTextAtSize(next, size) > W - 2 * M && cur) {
-          line(cur, f, size);
+          line(cur, pf, size);
           cur = word;
         } else cur = next;
       }
-      if (cur) line(cur, /^[0-9]+\.\s|^[A-ZÁÉÍÓÚÑ ]{8,}$/.test(cur) ? bold : f, size);
+      if (cur) line(cur, pf, size);
     }
   };
   wrap("Homologa Prevención", bold, 9);
   y -= 6;
   wrap(d.content);
   y -= LH;
+  // La nota de aprobación no se corta entre páginas.
+  if (y < M + 10 + 2 * LH) {
+    page = pdf.addPage([W, H]);
+    y = H - M;
+  }
   wrap(
     `Aprobado por ${d.approver} el ${d.date.toLocaleDateString("es-CL", { timeZone: "America/Santiago" })}. ` +
       `Versión ${d.version}. Huella del contenido (SHA-256): ${d.contentSha}. ` +
