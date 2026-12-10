@@ -35,11 +35,11 @@ Guía paso a paso. Los pasos marcados **(dueño)** requieren tu cuenta. Nunca pe
 | `S3_BUCKET` | `documentos` |
 | `S3_ACCESS_KEY_ID` | Clave de acceso S3 |
 | `S3_SECRET_ACCESS_KEY` | Secreto de acceso S3 |
+| `AI_PROVIDER` | Vacío (desactivada) o `demo` |
 
 **Equipo (prevencionista y abogado):** cada integrante se crea con
 `PRO_EMAIL=... PRO_NAME="..." PRO_ROLE=PREVENCIONISTA|ABOGADO PRO_PASSWORD=... npm run team:create`.
 Entran con su correo y ven la *Bandeja del equipo* (`/equipo`).
-| `AI_PROVIDER` | Vacío (desactivada) o `demo` |
 
 ## 4. Preparar la base (automático al publicar)
 
