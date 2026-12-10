@@ -31,3 +31,20 @@
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* Latido suave en el botón "Regístrate aquí": brillo que crece y se desvanece. */
+@keyframes latido {
+  0% { box-shadow: 0 0 0 0 rgb(0 184 113 / 0.55); }
+  70%, 100% { box-shadow: 0 0 0 16px rgb(0 184 113 / 0); }
+}
+.latido {
+  animation: latido 2.6s ease-out infinite;
+  transition: transform 150ms ease;
+}
+.latido:hover {
+  transform: translateY(-2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .latido { animation: none; }
+  .latido:hover { transform: none; }
+}

@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       title="Inicia sesión"
       below={
         <section className="mt-6 text-center">
-          <Link href="/registro" className={buttonClass.bigGreen}>
+          <Link href="/registro" className={`${buttonClass.bigGreen} latido`}>
             <UserPlus className="size-6" aria-hidden /> Regístrate aquí
           </Link>
         </section>
