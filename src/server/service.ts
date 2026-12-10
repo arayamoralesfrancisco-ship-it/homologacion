@@ -310,20 +310,49 @@ export async function askClient(ctx: AccessContext, requestId: string, text: str
   });
 }
 
-/** Formatos del documento firmado: PDF o Word (.docx). Se reconoce por el contenido, no por el nombre. */
-const SIGNED_TYPES = [
-  { mime: "application/pdf", ext: "pdf", label: "PDF" },
-  { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ext: "docx", label: "Word" },
-] as const;
+/**
+ * Formatos que el profesional puede adjuntar: los de oficina habituales e imágenes.
+ * Se reconoce por el contenido; el nombre solo distingue Word/Excel/PowerPoint antiguos, que comparten formato.
+ */
+const OFFICE = "application/vnd.openxmlformats-officedocument";
+const SIGNED_TYPES = {
+  pdf: { mime: "application/pdf", ext: "pdf", label: "PDF" },
+  docx: { mime: `${OFFICE}.wordprocessingml.document`, ext: "docx", label: "Word" },
+  xlsx: { mime: `${OFFICE}.spreadsheetml.sheet`, ext: "xlsx", label: "Excel" },
+  pptx: { mime: `${OFFICE}.presentationml.presentation`, ext: "pptx", label: "PowerPoint" },
+  doc: { mime: "application/msword", ext: "doc", label: "Word" },
+  xls: { mime: "application/vnd.ms-excel", ext: "xls", label: "Excel" },
+  ppt: { mime: "application/vnd.ms-powerpoint", ext: "ppt", label: "PowerPoint" },
+  odt: { mime: "application/vnd.oasis.opendocument.text", ext: "odt", label: "documento" },
+  ods: { mime: "application/vnd.oasis.opendocument.spreadsheet", ext: "ods", label: "planilla" },
+  jpg: { mime: "image/jpeg", ext: "jpg", label: "imagen" },
+  png: { mime: "image/png", ext: "png", label: "imagen" },
+} as const;
+export const SIGNED_ACCEPT = Object.values(SIGNED_TYPES).map((t) => `.${t.ext}`).join(",") + ",.jpeg";
 
-export function detectSignedType(data: Buffer) {
-  if (data.subarray(0, 5).toString("latin1") === "%PDF-") return SIGNED_TYPES[0];
-  // .docx es un ZIP cuyo índice nombra word/document.xml (los nombres van sin comprimir).
-  if (data.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])) && data.includes("word/document.xml")) return SIGNED_TYPES[1];
+export function detectSignedType(data: Buffer, fileName = "") {
+  const head = (n: number, bytes: number[]) => data.subarray(0, n).equals(Buffer.from(bytes));
+  if (data.subarray(0, 5).toString("latin1") === "%PDF-") return SIGNED_TYPES.pdf;
+  if (head(3, [0xff, 0xd8, 0xff])) return SIGNED_TYPES.jpg;
+  if (head(8, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return SIGNED_TYPES.png;
+  // Office moderno y OpenDocument son ZIP; el índice nombra sus partes sin comprimir.
+  if (head(4, [0x50, 0x4b, 0x03, 0x04])) {
+    if (data.includes("word/document.xml")) return SIGNED_TYPES.docx;
+    if (data.includes("xl/workbook.xml")) return SIGNED_TYPES.xlsx;
+    if (data.includes("ppt/presentation.xml")) return SIGNED_TYPES.pptx;
+    if (data.includes("application/vnd.oasis.opendocument.text")) return SIGNED_TYPES.odt;
+    if (data.includes("application/vnd.oasis.opendocument.spreadsheet")) return SIGNED_TYPES.ods;
+    return null;
+  }
+  // Office antiguo (.doc/.xls/.ppt) comparte el mismo contenedor; la extensión dice cuál es.
+  if (head(8, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
+    const ext = fileName.toLowerCase().split(".").pop();
+    return ext === "xls" ? SIGNED_TYPES.xls : ext === "ppt" ? SIGNED_TYPES.ppt : SIGNED_TYPES.doc;
+  }
   return null;
 }
 
-export const fileKindLabel = (mime: string | null) => (mime === SIGNED_TYPES[1].mime ? "Word" : "PDF");
+export const fileKindLabel = (mime: string | null) => Object.values(SIGNED_TYPES).find((t) => t.mime === mime)?.label ?? "PDF";
 
 async function requireReviewer(ctx: AccessContext, id: string) {
   const role = await requireTeam(ctx);
@@ -334,16 +363,16 @@ async function requireReviewer(ctx: AccessContext, id: string) {
 }
 
 /**
- * El profesional habilitado adjunta el documento final firmado por él (Word o PDF).
+ * El profesional habilitado adjunta el documento final firmado por él (PDF, Word, Excel, PowerPoint o imagen).
  * Puede adjuntar las veces que quiera; el cliente recibe el último solo al «Entregar».
  */
 export async function attachSignedFile(ctx: AccessContext, id: string, file: File | null) {
   const { doc } = await requireReviewer(ctx, id);
   if (!file || file.size === 0) throw new ValidationError("Elige el archivo firmado.");
-  if (file.size > MAX_FILE_BYTES) throw new ValidationError("El archivo pesa más de 4 MB. Guárdalo como PDF o reduce las imágenes.");
+  if (file.size > MAX_FILE_BYTES) throw new ValidationError("El archivo pesa más de 4 MB. Redúcelo (por ejemplo, guárdalo como PDF o achica las imágenes).");
   const data = Buffer.from(await file.arrayBuffer());
-  const type = detectSignedType(data);
-  if (!type) throw new ValidationError("Formato no aceptado. Adjunta un PDF o un Word (.docx).");
+  const type = detectSignedType(data, file.name);
+  if (!type) throw new ValidationError("Formato no aceptado. Adjunta un PDF, Word, Excel, PowerPoint o una imagen (JPG o PNG).");
   const storageKey = `servicio/${doc.organizationId}/${randomUUID()}.${type.ext}`;
   await getStorage().put(storageKey, data, type.mime);
   const last = await db.serviceDocumentFile.findFirst({ where: { documentId: id }, orderBy: { number: "desc" }, select: { number: true } });
@@ -371,7 +400,7 @@ export async function attachSignedFile(ctx: AccessContext, id: string, file: Fil
 export async function approveDocument(ctx: AccessContext, id: string, now = new Date()) {
   const { role, doc } = await requireReviewer(ctx, id);
   const file = await db.serviceDocumentFile.findFirst({ where: { documentId: id }, orderBy: { number: "desc" } });
-  if (!file) throw new ValidationError("Adjunta primero el documento firmado (Word o PDF).");
+  if (!file) throw new ValidationError("Adjunta primero el documento final.");
   if (file.number === doc.deliveredFileNumber) throw new ValidationError("Ese archivo ya está entregado. Para cambiarlo, adjunta uno nuevo.");
   const updated = await db.serviceDocument.updateMany({
     where: { id, deliveredFileNumber: doc.deliveredFileNumber },

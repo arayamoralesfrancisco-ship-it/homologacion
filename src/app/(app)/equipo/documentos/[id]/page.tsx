@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Download, FileSignature, Lightbulb } from "lucide-react";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
-import { MISSING, fileKindLabel, getDocumentForTeam } from "@/server/service";
+import { SIGNED_ACCEPT, fileKindLabel, getDocumentForTeam } from "@/server/service";
 import { formatDate } from "@/components/labels";
 import { PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
@@ -17,8 +17,6 @@ import { approveAction, attachSignedAction, saveContentAction } from "../../acti
 import { roleName, teamDocStatus } from "../../labels";
 
 export const metadata: Metadata = { title: "Revisar documento · Homologa Prevención" };
-
-const ACCEPT = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 export default async function EquipoDocumentoPage({ params }: PageProps<"/equipo/documentos/[id]">) {
   const { ctx } = await requireAccess();
@@ -56,7 +54,7 @@ export default async function EquipoDocumentoPage({ params }: PageProps<"/equipo
       </Link>
       <PageHeader
         title={doc.title}
-        description={`${doc.code} · lo firma: ${roleName[doc.reviewerRole]} · borrador versión ${current.version}`}
+        description={`${doc.code} · lo firma: ${roleName[doc.reviewerRole]}`}
         actions={<StatusPill tone={st.tone}>{st.label}</StatusPill>}
       />
 
@@ -77,32 +75,18 @@ export default async function EquipoDocumentoPage({ params }: PageProps<"/equipo
       <section className="rounded-3xl border-2 border-sky-200 bg-sky-50 p-6">
         <h2 className="text-2xl font-extrabold text-marino">Cómo entregar este documento</h2>
         <ol className="mt-3 list-decimal space-y-1.5 pl-6 text-base text-slate-800">
-          <li>Descarga el borrador en Word.</li>
-          <li>Revísalo y complétalo: las partes marcadas «[COMPLETAR]» y los datos del cliente.</li>
-          <li>Agrega tu firma y tu número de registro SEREMI.</li>
-          <li>Adjunta el documento firmado (Word o PDF; mejor PDF, así el cliente no lo modifica por error).</li>
-          <li>Tócale «Entregar al cliente». El cliente solo recibe tu documento firmado; nunca ve el borrador.</li>
+          <li>Prepara el documento como prefieras: en Word, Excel o el programa que uses.</li>
+          <li>Si te sirve, parte desde el <strong>borrador de ayuda</strong> que está más abajo. Es opcional.</li>
+          <li>Fírmalo y agrega tu número de registro SEREMI.</li>
+          <li>Adjúntalo: PDF, Word, Excel, PowerPoint o imagen (mejor PDF, así el cliente no lo modifica por error).</li>
+          <li>Toca «Entregar al cliente». El cliente solo recibe lo que tú adjuntas; nunca ve el borrador.</li>
         </ol>
-        <a href={`/api/equipo/borrador/${doc.id}`} className={`${buttonClass.bigGreen} mt-5`}>
-          <Download className="size-6" aria-hidden /> Descargar borrador en Word
-        </a>
-      </section>
-
-      <section className="rounded-3xl border-2 border-amber-200 bg-amber-50 p-6">
-        <h2 className="flex items-center gap-2 text-xl font-extrabold text-marino">
-          <Lightbulb className="size-6 text-amber-600" aria-hidden /> Sugerencias
-        </h2>
-        <ul className="mt-3 list-disc space-y-1.5 pl-6 text-base text-slate-800">
-          {tips.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
       </section>
 
       {myTurn && (
         <section className="rounded-3xl border-2 border-emerald-300 bg-emerald-50 p-6">
           <h2 className="flex items-center gap-2 text-2xl font-extrabold text-marino">
-            <FileSignature className="size-7" aria-hidden /> Documento firmado
+            <FileSignature className="size-7" aria-hidden /> Tu documento firmado
           </h2>
           {latest ? (
             <p className="mt-1 text-base text-slate-700">
@@ -111,14 +95,14 @@ export default async function EquipoDocumentoPage({ params }: PageProps<"/equipo
               {latest.number === doc.deliveredFileNumber && " · ya entregado al cliente"}
             </p>
           ) : (
-            <p className="mt-1 text-base text-slate-700">Aún no adjuntas el documento firmado.</p>
+            <p className="mt-1 text-base text-slate-700">Aún no adjuntas tu documento.</p>
           )}
           <div className="mt-4">
             <ActionForm action={attachSignedAction} submitLabel={latest ? "Adjuntar otro archivo" : "Adjuntar documento firmado"} pendingLabel="Subiendo…">
               <input type="hidden" name="id" value={doc.id} />
               <label className="block">
-                <span className="text-base font-semibold text-slate-800">Archivo Word (.docx) o PDF, hasta 4 MB</span>
-                <FileInput name="file" accept={ACCEPT} />
+                <span className="text-base font-semibold text-slate-800">PDF, Word, Excel, PowerPoint o imagen, hasta 4 MB</span>
+                <FileInput name="file" accept={SIGNED_ACCEPT} />
               </label>
             </ActionForm>
           </div>
@@ -137,18 +121,36 @@ export default async function EquipoDocumentoPage({ params }: PageProps<"/equipo
         </section>
       )}
 
-      <details className="rounded-3xl border border-borde bg-white p-5">
-        <summary className="cursor-pointer text-lg font-bold text-marino">Corregir el borrador aquí (opcional)</summary>
-        <p className="mt-2 mb-3 text-sm text-slate-600">Si prefieres, corrige el texto aquí antes de descargar el Word. Cada vez que guardas queda una versión nueva.</p>
-        <ActionForm action={saveContentAction} submitLabel="Guardar cambios (nueva versión)" pendingLabel="Guardando…">
-          <input type="hidden" name="id" value={doc.id} />
-          <textarea name="content" defaultValue={current.content} rows={28} className={`${inputClass} font-mono text-sm leading-relaxed`} aria-label="Contenido del borrador" />
-        </ActionForm>
-      </details>
+      <section className="rounded-3xl border-2 border-amber-200 bg-amber-50 p-6">
+        <h2 className="flex items-center gap-2 text-xl font-extrabold text-marino">
+          <Lightbulb className="size-6 text-amber-600" aria-hidden /> Borrador de ayuda (opcional)
+        </h2>
+        <p className="mt-2 text-base text-slate-800">
+          Te dejamos un borrador con los datos del cliente para ahorrarte tiempo. Úsalo solo si te sirve: puedes completarlo, cambiarlo o hacer tu propio
+          documento desde cero. El cliente nunca lo ve.
+        </p>
+        <a href={`/api/equipo/borrador/${doc.id}`} className={`${buttonClass.secondary} mt-4 gap-2`}>
+          <Download className="size-5" aria-hidden /> Descargar borrador de ayuda (Word)
+        </a>
+        <h3 className="mt-5 text-lg font-bold text-marino">Sugerencias</h3>
+        <ul className="mt-2 list-disc space-y-1.5 pl-6 text-base text-slate-800">
+          {tips.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+        <details className="mt-5 rounded-2xl border border-amber-200 bg-white p-4">
+          <summary className="cursor-pointer text-lg font-bold text-marino">Corregir el borrador aquí</summary>
+          <p className="mt-2 mb-3 text-sm text-slate-600">Si prefieres, corrige el texto aquí antes de descargar el Word. Cada vez que guardas queda una versión nueva.</p>
+          <ActionForm action={saveContentAction} submitLabel="Guardar cambios (nueva versión)" pendingLabel="Guardando…">
+            <input type="hidden" name="id" value={doc.id} />
+            <textarea name="content" defaultValue={current.content} rows={28} className={`${inputClass} font-mono text-sm leading-relaxed`} aria-label="Contenido del borrador" />
+          </ActionForm>
+        </details>
+      </section>
 
       <details className="rounded-3xl border border-borde bg-white p-5">
         <summary className="cursor-pointer text-lg font-bold text-marino">
-          Historial ({doc.files.length} {doc.files.length === 1 ? "archivo firmado" : "archivos firmados"}, {doc.versions.length} versiones del borrador)
+          Historial ({doc.files.length} {doc.files.length === 1 ? "archivo firmado" : "archivos firmados"}, {doc.versions.length} versiones del borrador de ayuda)
         </summary>
         <ul className="mt-3 space-y-1 text-sm text-slate-600">
           {doc.files.map((f) => (

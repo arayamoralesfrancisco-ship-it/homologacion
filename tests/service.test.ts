@@ -180,10 +180,18 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     expect(new Set(Object.values(GENERABLE))).toEqual(new Set(["PREVENCIONISTA"]));
   });
 
-  it("reconoce PDF y Word por su contenido, no por el nombre", () => {
+  it("reconoce PDF, Word, Excel, PowerPoint e imágenes por su contenido", () => {
     expect(detectSignedType(Buffer.from("%PDF-1.4"))?.label).toBe("PDF");
     expect(detectSignedType(Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("word/document.xml")]))?.label).toBe("Word");
-    expect(detectSignedType(Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("xl/workbook.xml")]))).toBeNull();
+    const zip = (part: string) => Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from(part)]);
+    const ole = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    expect(detectSignedType(zip("xl/workbook.xml"))?.ext).toBe("xlsx");
+    expect(detectSignedType(zip("ppt/presentation.xml"))?.ext).toBe("pptx");
+    expect(detectSignedType(ole, "planilla.XLS")?.ext).toBe("xls");
+    expect(detectSignedType(ole, "informe.doc")?.ext).toBe("doc");
+    expect(detectSignedType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))?.ext).toBe("png");
+    expect(detectSignedType(zip("cualquier/cosa.txt"))).toBeNull(); // un ZIP cualquiera no pasa
+    expect(detectSignedType(Buffer.from("<html><script>"), "x.html")).toBeNull();
     expect(detectSignedType(Buffer.from("hola"))).toBeNull();
   });
 
