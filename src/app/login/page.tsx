@@ -17,9 +17,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <AuthShell
       title="Inicia sesión"
       below={
-        <section className="mt-6 rounded-3xl bg-marino p-6 text-center text-white shadow-lg sm:p-8">
-          <p className="text-2xl font-extrabold">¿No tienes cuenta?</p>
-          <p className="mt-1 mb-5 text-slate-200">Crea la cuenta de tu empresa en pocos minutos.</p>
+        <section className="mt-6 text-center">
           <Link href="/registro" className={buttonClass.bigGreen}>
             <UserPlus className="size-6" aria-hidden /> Regístrate aquí
           </Link>
