@@ -5,7 +5,7 @@ import { db } from "@/server/db";
 import { EmptyState } from "@/components/ui/cards";
 import { RequestWizard } from "./wizard";
 
-export const metadata: Metadata = { title: "Pedir mis documentos · Homologa Prevención" };
+export const metadata: Metadata = { title: "Pedir documentos · Homologa Prevención" };
 
 export default async function NuevaSolicitudPage() {
   const { ctx } = await requireAccess();
@@ -13,7 +13,7 @@ export default async function NuevaSolicitudPage() {
   if (!m)
     return (
       <EmptyState icon={Building2} title="Solo el administrador de tu empresa puede pedir documentos">
-        <p>Pídele que entre a la app y toque «Pedir mis documentos».</p>
+        <p>Pídele que entre a la app y toque «Pedir documentos».</p>
       </EmptyState>
     );
   const p = await db.companyProfile.findUnique({ where: { organizationId: m.organizationId } });
@@ -25,6 +25,7 @@ export default async function NuevaSolicitudPage() {
         profile={{
           economicActivity: p?.economicActivity ?? null,
           dotacion: p?.dotacion ?? null,
+          mutual: p?.mutual ?? null,
           dependientes: p?.tieneTrabajadoresDependientes,
           epp: p?.entregaEpp,
           quimicos: p?.usaSustanciasQuimicas,

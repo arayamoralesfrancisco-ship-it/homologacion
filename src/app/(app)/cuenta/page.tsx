@@ -4,7 +4,10 @@ import { db } from "@/server/db";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/fields";
 import { formatDate } from "@/components/labels";
-import { changePasswordAction } from "./actions";
+import { FileInput } from "@/components/file-input";
+import { ProfessionalCard } from "@/components/ui/professional-card";
+import { getProfessional } from "@/server/professional";
+import { changePasswordAction, professionalProfileAction } from "./actions";
 
 const input = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2";
 
@@ -15,12 +18,33 @@ export default async function CuentaPage() {
     select: {
       email: true,
       passwordChangedAt: true,
+      professionalRole: true,
+      professionalRegistry: true,
     },
   });
+  const pro = u.professionalRole === "PREVENCIONISTA" ? await getProfessional() : null;
 
   return (
     <div className="space-y-6">
       <PageHeader title="Mi perfil" description={u.email} />
+
+      {pro?.id === user.id && (
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+          <div>
+            <h2 className="font-semibold">Lo que ven tus clientes</h2>
+            <p className="text-sm text-slate-500">Aparece en cada solicitud y en cada documento que entregas.</p>
+          </div>
+          <ProfessionalCard p={pro} />
+          <ActionForm action={professionalProfileAction} submitLabel="Guardar" className="max-w-sm space-y-3">
+            <Field label="N° de registro SEREMI de Salud">
+              <input name="registry" defaultValue={u.professionalRegistry ?? ""} maxLength={40} className={input} />
+            </Field>
+            <Field label="Tu foto (opcional)" hint="Una foto de frente, como la del carnet. JPG o PNG.">
+              <FileInput name="photo" accept="image/jpeg,image/png,image/webp" required={false} />
+            </Field>
+          </ActionForm>
+        </section>
+      )}
 
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="font-semibold">Cambiar contraseña</h2>

@@ -1,4 +1,5 @@
 import "server-only";
+import { MUTUALS, parseMutual } from "@/lib/mutual";
 import { riohsArticles } from "./templates-riohs";
 
 /**
@@ -27,6 +28,8 @@ export type TemplateContext = {
   exposiciones: boolean | null;
   licencias: boolean | null;
   peligrosas: boolean | null;
+  /** Clave de MUTUALS, o null si no la sabe. */
+  mutual?: string | null;
 };
 
 type Template = { normas: string[]; objetivo: string; alcance: string; responsables: string[]; desarrollo: string[]; registros: string[] };
@@ -35,6 +38,12 @@ const VERIFICAR = "Verificar el texto vigente de cada norma en bcn.cl antes de a
 
 /** Texto del cliente dentro de una frase: «Trabajo en altura» → «trabajo en altura» (respeta siglas como «EPP»). */
 const inSentence = (s: string) => (/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+
+/** «la ACHS, organismo administrador…» si se sabe la mutual; si no, el nombre genérico. */
+export function organismo(c: Pick<TemplateContext, "mutual">) {
+  const m = parseMutual(c.mutual);
+  return m ? `${MUTUALS[m]}, organismo administrador de la Ley 16.744` : "el organismo administrador de la Ley 16.744";
+}
 
 function base(c: TemplateContext) {
   return {
@@ -72,7 +81,7 @@ const TEMPLATES: Record<string, (c: TemplateContext) => Template> = {
           ? ["Nota: con menos de 10 trabajadores permanentes no es obligatorio el reglamento de orden (Código del Trabajo, art. 153), pero sí el de higiene y seguridad (Ley 16.744, art. 67). Se recomienda mantener ambos."]
           : []),
         ...riohsArticles(
-          { empresa: c.empresa, rubro: b.rubro, tareas: b.tareas, dotacion: c.dotacion, quimicos: c.quimicos, peligrosas: c.peligrosas, licencias: c.licencias, exposiciones: c.exposiciones },
+          { empresa: c.empresa, rubro: b.rubro, tareas: b.tareas, dotacion: c.dotacion, quimicos: c.quimicos, peligrosas: c.peligrosas, licencias: c.licencias, exposiciones: c.exposiciones, organismo: organismo(c) },
           blank,
         ),
       ],
@@ -171,7 +180,7 @@ const TEMPLATES: Record<string, (c: TemplateContext) => Template> = {
       desarrollo: [
         "Emergencias consideradas: incendio, sismo y tsunami (según ubicación), accidente grave, derrame de sustancias, corte de energía y aluvión o eventos climáticos.",
         "Para cada emergencia: alarma, evacuación, punto de encuentro, conteo de personas, primeros auxilios y aviso a los servicios de emergencia.",
-        "Teléfonos de emergencia: Ambulancia 131, Bomberos 132, Carabineros 133 y el organismo administrador de la Ley 16.744.",
+        `Teléfonos de emergencia: Ambulancia 131, Bomberos 132, Carabineros 133 y ${organismo(c)}.`,
         "Recursos: extintores vigentes, botiquín, señalización y vías de evacuación despejadas.",
         "Simulacros: al menos uno al año, con registro y lecciones aprendidas.",
       ],

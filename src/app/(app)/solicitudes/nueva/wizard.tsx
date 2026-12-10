@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Send } from "lucide-react";
 import { StepDots } from "@/components/ui/big-tile";
 import { buttonClass } from "@/components/ui/button";
 import { inputClass } from "@/components/fields";
+import { MUTUALS } from "@/lib/mutual";
 import { submitRequestAction } from "../actions";
 
 type Tri = boolean | null | undefined;
@@ -14,6 +15,7 @@ export type WizardProps = {
   profile: {
     economicActivity: string | null;
     dotacion: number | null;
+    mutual: string | null;
     dependientes: Tri;
     epp: Tri;
     quimicos: Tri;
@@ -105,6 +107,20 @@ export function RequestWizard({ organizationId, type, profile }: WizardProps) {
         <Labeled label="¿Cuántos trabajadores tiene en total?" hint="Déjalo vacío si no lo sabes.">
           <input name="dotacion" type="number" min={0} inputMode="numeric" defaultValue={profile.dotacion ?? ""} className={inputClass} />
         </Labeled>
+        <fieldset className="space-y-2">
+          <legend className="text-lg font-bold text-marino">¿En qué mutual está tu empresa?</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {[...Object.entries(MUTUALS), ["", "No sé"]].map(([v, t]) => (
+              <label key={t} className={`cursor-pointer ${v === "" ? "col-span-2" : ""}`}>
+                <input type="radio" name="mutual" value={v} defaultChecked={(profile.mutual ?? "") === v} className="peer sr-only" />
+                <span className="flex min-h-14 items-center justify-center rounded-2xl border-2 border-marino/15 bg-white px-2 text-center text-base font-bold text-marino peer-checked:border-marino peer-checked:bg-marino peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-cielo">
+                  {t}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-sm text-slate-500">Es donde llevas a un trabajador si tiene un accidente. Aparece en la liquidación de sueldo.</p>
+        </fieldset>
         {QUESTIONS.map((q) => (
           <TriChoice key={q.name} name={q.name} label={q.label} defaultValue={profile[q.key]} />
         ))}
@@ -232,6 +248,7 @@ function buildSummary(fd: FormData): [string, string][] {
     ["Lo que necesitas", t("need")],
     ["Actividad", t("economicActivity") || "—"],
     ["Trabajadores", t("dotacion") || "No sé"],
+    ["Mutual", MUTUALS[t("mutual") as keyof typeof MUTUALS] ?? "No sé"],
     ...QUESTIONS.map((q) => [q.label, tri(q.name)] as [string, string]),
     ["Obra o faena", [t("faena"), t("ubicacion")].filter(Boolean).join(", ") || "—"],
   ];

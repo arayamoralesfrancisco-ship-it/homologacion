@@ -8,7 +8,7 @@ const MB = (n: number) => (n / 1024 / 1024).toFixed(1).replace(".", ",");
  * antes de enviarlas, y avisa de inmediato si un PDF supera el límite.
  */
 // shortcut: los PDF de más de 4 MB siguen sin poder cargarse; requiere subida directa al almacenamiento privado (S3) cuando esté configurado.
-export function FileInput({ name, accept }: { name: string; accept: string }) {
+export function FileInput({ name, accept, required = true }: { name: string; accept: string; required?: boolean }) {
   async function onChange(e: React.ChangeEvent<HTMLInputElement>) {
     const input = e.currentTarget;
     const file = input.files?.[0];
@@ -29,7 +29,7 @@ export function FileInput({ name, accept }: { name: string; accept: string }) {
       input.reportValidity();
     }
   }
-  return <input name={name} type="file" required accept={accept} onChange={onChange} className="mt-1 block w-full text-sm" />;
+  return <input name={name} type="file" required={required} accept={accept} onChange={onChange} className="mt-1 block w-full text-sm" />;
 }
 
 async function shrink(file: File): Promise<File> {

@@ -74,26 +74,30 @@ model Organization {
 }
 
 model User {
-  id                 String                   @id @default(uuid()) @db.Uuid
-  email              String                   @unique
-  name               String
-  invitationsMade    RelationshipInvitation[] @relation("InvitationInvitedBy")
-  reviewResponses    ReviewResponse[]         @relation("ReviewResponseAuthor")
-  invitationsDecided RelationshipInvitation[] @relation("InvitationDecidedBy")
-  passwordHash       String                   @map("password_hash")
-  isPlatformAdmin    Boolean                  @default(false) @map("is_platform_admin")
+  id                   String                   @id @default(uuid()) @db.Uuid
+  email                String                   @unique
+  name                 String
+  invitationsMade      RelationshipInvitation[] @relation("InvitationInvitedBy")
+  reviewResponses      ReviewResponse[]         @relation("ReviewResponseAuthor")
+  invitationsDecided   RelationshipInvitation[] @relation("InvitationDecidedBy")
+  passwordHash         String                   @map("password_hash")
+  isPlatformAdmin      Boolean                  @default(false) @map("is_platform_admin")
   /// Profesional del equipo Homologa Prevención (revisa y aprueba documentos). Null = cliente.
-  professionalRole   ProfessionalRole?        @map("professional_role")
-  active             Boolean                  @default(true)
-  lastLoginAt        DateTime?                @map("last_login_at")
+  professionalRole     ProfessionalRole?        @map("professional_role")
+  /// Número de registro del profesional en la SEREMI de Salud (se muestra al cliente).
+  professionalRegistry String?                  @map("professional_registry")
+  /// Foto del profesional (clave en el almacenamiento privado).
+  photoKey             String?                  @map("photo_key")
+  active               Boolean                  @default(true)
+  lastLoginAt          DateTime?                @map("last_login_at")
   /// Secreto TOTP cifrado (AES-256-GCM). Nunca se guarda en claro.
-  mfaSecretEnc       String?                  @map("mfa_secret_enc")
-  mfaEnabledAt       DateTime?                @map("mfa_enabled_at")
+  mfaSecretEnc         String?                  @map("mfa_secret_enc")
+  mfaEnabledAt         DateTime?                @map("mfa_enabled_at")
   /// Último intervalo de 30 s usado: impide reutilizar un código.
-  mfaLastStep        Int?                     @map("mfa_last_step")
-  passwordChangedAt  DateTime?                @map("password_changed_at")
-  createdAt          DateTime                 @default(now()) @map("created_at")
-  updatedAt          DateTime                 @updatedAt @map("updated_at")
+  mfaLastStep          Int?                     @map("mfa_last_step")
+  passwordChangedAt    DateTime?                @map("password_changed_at")
+  createdAt            DateTime                 @default(now()) @map("created_at")
+  updatedAt            DateTime                 @updatedAt @map("updated_at")
 
   memberships             Membership[]
   sessions                Session[]
@@ -495,6 +499,8 @@ model CompanyProfile {
   agentesRiesgoDeclarados       Boolean  @default(false) @map("agentes_riesgo_declarados")
   cargosRequierenLicencias      Boolean? @map("cargos_requieren_licencias")
   tareasConProcedimiento        Boolean? @map("tareas_con_procedimiento")
+  /// Organismo administrador de la Ley 16.744: ACHS, IST, MUTUAL_CCHC o ISL (null = no sabe).
+  mutual                        String?
   updatedById                   String?  @map("updated_by_id") @db.Uuid
   updatedAt                     DateTime @updatedAt @map("updated_at")
 

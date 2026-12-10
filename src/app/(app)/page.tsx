@@ -1,9 +1,13 @@
 import { redirect } from "next/navigation";
-import { Building2, ClipboardList, FilePlus2, FolderOpen, HardHat, Users } from "lucide-react";
+import Link from "next/link";
+import { Building2, FilePlus2, FolderOpen, HardHat } from "lucide-react";
 import { requireAccess } from "@/server/auth/current";
 import { getOverview } from "@/server/overview";
 import { listRequests, professionalRoleOf } from "@/server/service";
-import { orgTypeLabel, roleLabel } from "@/components/labels";
+import { formatDate } from "@/components/labels";
+import { RequestTracker } from "@/components/ui/request-tracker";
+import { ProfessionalCard } from "@/components/ui/professional-card";
+import { getProfessional } from "@/server/professional";
 import { PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState, SummaryCard } from "@/components/ui/cards";
@@ -65,20 +69,6 @@ export default async function InicioPage({ searchParams }: PageProps<"/">) {
       tone: "danger",
       cta: "Corregir documentos",
     });
-    tasks.push({
-      n: o.documentosFaltantes,
-      label: "documentos por cargar",
-      href: "/pendientes#faltantes",
-      tone: "warn",
-      cta: "Cargar documentos",
-    });
-    tasks.push({
-      n: o.porConfirmar,
-      label: "requisitos por confirmar si corresponden",
-      href: "/pendientes#faltantes",
-      tone: "warn",
-      cta: "Confirmar requisitos",
-    });
   }
   tasks.push({
     n: o.vencidos.length,
@@ -95,60 +85,74 @@ export default async function InicioPage({ searchParams }: PageProps<"/">) {
     cta: "Ver vencimientos",
   });
   const todo = tasks.filter((t) => t.n > 0);
-  const requests = await listRequests(ctx);
-  const inProgress = requests.filter((r) => r.status !== "ENTREGADA").length;
+  // Contadores técnicos (requisitos por confirmar, documentos por cargar) los resuelve el prevencionista: el cliente no los ve aquí.
+  const [requests, pro] = await Promise.all([listRequests(ctx), getProfessional()]);
+  const open = requests.filter((r) => r.status !== "ENTREGADA");
   const isAdmin = ctx.memberships.some((m) => m.role === "ORG_ADMIN");
+  const isMandante = ctx.memberships.some((m) => m.kind === "MANDANTE");
 
   return (
     <div className="space-y-10">
       {welcome && (
         <Alert tone="ok" title="¡Tu cuenta está lista!">
-          Empieza pidiendo tus documentos: te haremos unas preguntas simples y nuestro equipo preparará lo que te falta.
+          Empieza pidiendo tus documentos: te haremos unas preguntas simples y tu prevencionista preparará lo que te falta.
         </Alert>
       )}
       <header className="space-y-2">
         <p className="text-lg font-semibold text-slate-600">
-          Hola, {firstName} · {ctx.memberships.map((m) => `${m.legalName} (${orgTypeLabel(m)} · ${roleLabel[m.role]})`).join(" · ")}
+          Hola, {firstName} · {ctx.memberships.map((m) => m.legalName).join(" · ")}
         </p>
         <h1 className="text-4xl leading-tight font-extrabold tracking-tight text-marino sm:text-5xl">¿Qué necesitas hoy?</h1>
       </header>
 
+      {isAdmin && (
+        <BigTile
+          href="/solicitudes/nueva"
+          icon={FilePlus2}
+          palette="esmeralda"
+          title={isMandante ? "Pedir mis documentos" : "Pedir mi carpeta de arranque"}
+          description={
+            isMandante
+              ? "Responde unas preguntas simples y tu prevencionista prepara lo que te falta."
+              : "Los documentos de prevención que te pide el mandante para entrar a trabajar. Respondes unas preguntas y tu prevencionista los prepara y firma."
+          }
+        />
+      )}
+
+      {open.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-2xl font-extrabold text-marino">Lo que estamos preparando</h2>
+          <ul className="space-y-3">
+            {open.slice(0, 3).map((r) => (
+              <li key={r.id}>
+                <Link href={`/solicitudes/${r.id}`} className="block space-y-4 rounded-3xl border-2 border-borde bg-white p-5 hover:border-marino/30">
+                  <p className="text-lg font-bold text-marino">
+                    «{r.need}» <span className="text-sm font-normal text-slate-500">· {formatDate(r.createdAt)}</span>
+                  </p>
+                  <RequestTracker status={r.status} ready={r.documents.filter((d) => d.status === "ENTREGADO").length} total={r.documents.length} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {pro && requests.length > 0 && <ProfessionalCard p={pro} />}
+
       <ul className="grid gap-4 lg:grid-cols-2">
-        {isAdmin && (
+        <li>
+          <BigTile href="/documentos" icon={FolderOpen} palette="blanco" title="Mis documentos" description="Descarga los documentos que tu prevencionista ya firmó." />
+        </li>
+        {isMandante && (
           <li>
-            <BigTile
-              href="/solicitudes/nueva"
-              icon={FilePlus2}
-              palette="esmeralda"
-              title="Pedir mis documentos"
-              description="Responde unas preguntas simples y te preparamos los documentos que te faltan."
-            />
+            <BigTile href="/contratos" icon={HardHat} palette="cielo" title="Mis faenas y contratistas" description="Tus faenas y las empresas que trabajan contigo." />
           </li>
         )}
-        <li>
-          <BigTile
-            href="/solicitudes"
-            icon={ClipboardList}
-            palette="marino"
-            title="Mis solicitudes"
-            description={inProgress ? `${inProgress} en curso. Revisa cómo van.` : "Revisa el estado de lo que nos pediste."}
-          />
-        </li>
-        <li>
-          <BigTile href="/documentos" icon={FolderOpen} palette="blanco" title="Mis documentos" description="Descarga los documentos que ya te entregamos." />
-        </li>
-        <li>
-          {o.isContratista ? (
-            <BigTile href="/trabajadores" icon={Users} palette="cielo" title="Mis trabajadores" description="Registra a tu personal y su carpeta de ingreso." />
-          ) : (
-            <BigTile href="/contratos" icon={HardHat} palette="cielo" title="Mis faenas y contratistas" description="Tus faenas, servicios y empresas que trabajan contigo." />
-          )}
-        </li>
       </ul>
 
       {todo.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-2xl font-extrabold text-marino">Tienes cosas pendientes</h2>
+          <h2 className="text-2xl font-extrabold text-marino">Tienes cosas por revisar</h2>
           <ul className="grid gap-3 sm:grid-cols-2">
             {todo.map((t) => (
               <li key={t.label}>

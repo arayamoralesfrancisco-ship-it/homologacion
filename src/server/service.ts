@@ -208,7 +208,7 @@ export function listDelivered(ctx: AccessContext) {
   return db.serviceDocument.findMany({
     where: { status: "ENTREGADO", organizationId: { in: ctx.memberships.map((m) => m.organizationId) } },
     orderBy: { approvedAt: "desc" },
-    select: { id: true, code: true, title: true, approvedAt: true, approvedVersion: true, deliveredFileNumber: true, mimeType: true, sha256: true, requestId: true },
+    select: { id: true, code: true, title: true, approvedAt: true, approvedById: true, approvedVersion: true, deliveredFileNumber: true, mimeType: true, sha256: true, requestId: true },
   });
 }
 
@@ -463,6 +463,7 @@ type DraftInput = {
     companyProfile: {
       economicActivity: string | null;
       dotacion: number | null;
+      mutual?: string | null;
       entregaEpp?: boolean | null;
       usaSustanciasQuimicas?: boolean | null;
       tieneExposiciones?: boolean | null;
@@ -505,6 +506,7 @@ export function buildDraft({ org, need, answers, item }: DraftInput) {
     exposiciones: p?.tieneExposiciones ?? null,
     licencias: p?.cargosRequierenLicencias ?? null,
     peligrosas: p?.tareasConProcedimiento ?? null,
+    mutual: p?.mutual ?? null,
   });
   if (fromTemplate) return [fromTemplate, ...antecedentes(need, answers)].join("\n");
   return [

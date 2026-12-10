@@ -14,6 +14,8 @@ export type RiohsInput = {
   peligrosas: boolean | null;
   licencias: boolean | null;
   exposiciones: boolean | null;
+  /** Texto ya armado: «ACHS, organismo administrador de la Ley 16.744» o el genérico. */
+  organismo: string;
 };
 
 export function riohsArticles(c: RiohsInput, blank: (what: string) => string): string[] {
@@ -126,7 +128,7 @@ export function riohsArticles(c: RiohsInput, blank: (what: string) => string): s
   title("DISPOSICIONES GENERALES DE SEGURIDAD");
   add(
     "Esta parte del reglamento se dicta en cumplimiento del artículo 67 de la Ley 16.744 y tiene por objeto prevenir los accidentes del trabajo y las enfermedades profesionales.",
-    "La empresa está afiliada a un organismo administrador del seguro de la Ley 16.744, al que deberán acudir los trabajadores en caso de accidente del trabajo, de trayecto o de enfermedad profesional.",
+    `La empresa está afiliada a ${c.organismo.startsWith("el ") ? "un organismo administrador del seguro de la Ley 16.744" : c.organismo}, al que deberán acudir los trabajadores en caso de accidente del trabajo, de trayecto o de enfermedad profesional.`,
   );
 
   title("OBLIGACIONES DE HIGIENE Y SEGURIDAD");

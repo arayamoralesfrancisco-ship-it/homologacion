@@ -66,6 +66,7 @@ export const auditActionLabel: Record<string, string> = {
   SERVICE_CLIENT_REPLIED: "Respondió al equipo",
   SERVICE_DOCUMENT_APPROVED: "Entregó un documento firmado",
   SERVICE_SIGNED_FILE_ATTACHED: "Adjuntó un documento firmado",
+  PROFESSIONAL_PROFILE_UPDATED: "Actualizó su registro SEREMI o su foto",
   SERVICE_DOCUMENT_DOWNLOADED: "Descargó un documento entregado",
   SERVICE_DOCUMENT_EDITED: "Editó una propuesta de documento",
   SERVICE_DOCUMENT_INTEGRITY_FAILED: "Falla de integridad de un documento entregado",

@@ -18,7 +18,7 @@ export default async function AvisosPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold text-marino sm:text-4xl">Notificaciones</h1>
+        <h1 className="text-3xl font-extrabold text-marino sm:text-4xl">Avisos</h1>
         {unread > 0 && (
           <form action={markAllReadAction}>
             <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">

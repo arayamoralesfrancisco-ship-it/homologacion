@@ -7,6 +7,7 @@ import { AccessDenied } from "@/server/access";
 import { ValidationError } from "@/server/workers";
 import { clientReply, submitRequest } from "@/server/service";
 import { parseTri } from "@/components/fields";
+import { parseMutual } from "@/lib/mutual";
 import type { FormState } from "@/components/action-form";
 
 const text = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -35,6 +36,7 @@ export async function submitRequestAction(_: FormState, fd: FormData): Promise<F
       profile: {
         economicActivity: text(fd, "economicActivity") || null,
         dotacion,
+        mutual: parseMutual(fd.get("mutual")),
         tieneTrabajadores: dotacion === null ? null : dotacion > 0,
         tieneTrabajadoresDependientes: parseTri(fd.get("dependientes")),
         entregaEpp: parseTri(fd.get("epp")),

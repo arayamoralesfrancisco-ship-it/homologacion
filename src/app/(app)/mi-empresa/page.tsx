@@ -134,7 +134,7 @@ export default async function MiEmpresaPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Mi organización" description="Los datos de tu organización, sus vínculos con mandantes o contratistas y las personas que la administran." />
+      <PageHeader title="Mi empresa" description="Los datos de tu empresa, sus vínculos con mandantes o contratistas y las personas que la administran." />
 
       {orgs.length === 0 && (
         <EmptyState icon={Building2} title="Tu cuenta aún no está asociada a una organización">

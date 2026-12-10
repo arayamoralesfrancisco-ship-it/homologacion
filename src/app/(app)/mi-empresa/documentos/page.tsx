@@ -55,7 +55,7 @@ export default async function DocumentosPage({
         href="/mi-empresa"
         className="text-sm text-slate-500 hover:underline"
       >
-        ← {m ? "Mi organización" : "Empresas vinculadas"}
+        ← {m ? "Mi empresa" : "Empresas vinculadas"}
       </Link>
       <div>
         <h1 className="text-2xl font-semibold">

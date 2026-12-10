@@ -1,3 +1,4 @@
+import { getProfessional, readProfessionalPhoto, saveProfessionalProfile } from "@/server/professional";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
@@ -249,6 +250,10 @@ describe("Plantillas según la ley chilena", () => {
 
   it("adapta el contenido a las respuestas", () => {
     expect(renderTemplate("DL-10", "EPP", ctx)).toContain("hoy no entrega EPP");
+    // La mutual aparece por su nombre; si no la sabe, el texto genérico.
+    expect(renderTemplate("DL-02", "RIOHS", { ...ctx, mutual: "ACHS" })).toContain("afiliada a ACHS, organismo administrador de la Ley 16.744");
+    expect(renderTemplate("DL-02", "RIOHS", ctx)).toContain("afiliada a un organismo administrador del seguro");
+    expect(renderTemplate("DL-07", "Emergencias", { ...ctx, mutual: "IST" })).toContain("Carabineros 133 y IST, organismo administrador");
     expect(renderTemplate("DL-02", "RIOHS", ctx)).toContain("Comité Paritario");
     expect(renderTemplate("DL-02", "RIOHS", { ...ctx, dotacion: 5 })).toContain("menos de 10 trabajadores");
     // Mandante: reglamento especial para contratistas y sistema de gestión de la faena (DS 76).
@@ -266,5 +271,21 @@ describe("Plantillas según la ley chilena", () => {
     expect(riohs).toContain("arnés de seguridad"); // declaró tareas peligrosas
     expect(renderTemplate("DL-02", "RIOHS", { ...ctx, peligrosas: false })).not.toContain("arnés de seguridad");
     expect(renderTemplate("DL-02", "RIOHS", { ...ctx, dotacion: 10 })).not.toContain("COMITÉ PARITARIO");
+  });
+});
+
+describe("Ficha del prevencionista", () => {
+  const jpg = (bytes: number[]) => new File([new Uint8Array(bytes)], "foto.jpg", { type: "image/jpeg" });
+
+  it("solo el equipo la edita; acepta solo imágenes reales y la muestra al cliente", async () => {
+    await expect(saveProfessionalProfile(await ctx(s.users.adminX.id), { registry: "123", photo: null })).rejects.toThrow(AccessDenied);
+    const pc = await ctx(prevencionista.id);
+    await expect(saveProfessionalProfile(pc, { registry: "123", photo: jpg([0x25, 0x50, 0x44, 0x46]) })).rejects.toThrow("JPG, PNG o WEBP");
+    await saveProfessionalProfile(pc, { registry: " 4567-A ", photo: jpg([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]) });
+    const p = await getProfessional();
+    expect(p).toMatchObject({ name: "Paula Prevención", registry: "4567-A" });
+    expect(p!.photoUrl).toContain(`/api/equipo/foto/${prevencionista.id}`);
+    expect((await readProfessionalPhoto(prevencionista.id))?.mime).toBe("image/jpeg");
+    expect(await readProfessionalPhoto(s.users.adminX.id)).toBeNull();
   });
 });

@@ -16,6 +16,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     isPlatformAdmin: user.isPlatformAdmin,
     isTeam: !!role,
     isClient: ctx.memberships.length > 0,
+    isMandante: ctx.memberships.some((m) => m.kind === "MANDANTE"),
     unread,
   };
   const org = ctx.memberships[0];
@@ -46,7 +47,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </div>
           <Link href="/avisos" className="relative grid size-11 place-items-center rounded-lg text-slate-700 hover:bg-slate-100">
             <Bell className="size-5" aria-hidden />
-            <span className="sr-only">Notificaciones{unread > 0 ? `: ${unread} sin leer` : ""}</span>
+            <span className="sr-only">Avisos{unread > 0 ? `: ${unread} sin leer` : ""}</span>
             {unread > 0 && (
               <span aria-hidden className="tabular absolute top-1.5 right-1.5 min-w-4 rounded-full bg-red-700 px-1 text-center text-[10px] leading-4 font-semibold text-white">
                 {unread}

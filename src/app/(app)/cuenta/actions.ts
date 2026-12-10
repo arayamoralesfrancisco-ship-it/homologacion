@@ -3,6 +3,9 @@
 import { cookies } from "next/headers";
 import { requireAccess } from "@/server/auth/current";
 import { changePassword } from "@/server/admin";
+import { saveProfessionalProfile } from "@/server/professional";
+import { AccessDenied } from "@/server/access";
+import { revalidatePath } from "next/cache";
 import { ValidationError } from "@/server/workers";
 import { SESSION_COOKIE, hashToken } from "@/server/auth/session";
 import type { FormState } from "@/components/action-form";
@@ -29,4 +32,18 @@ export async function changePasswordAction(
   return {
     ok: "Contraseña cambiada. Cerramos tus sesiones en otros dispositivos.",
   };
+}
+
+export async function professionalProfileAction(_: FormState, fd: FormData): Promise<FormState> {
+  const { ctx } = await requireAccess();
+  const photo = fd.get("photo");
+  try {
+    await saveProfessionalProfile(ctx, { registry: String(fd.get("registry") ?? ""), photo: photo instanceof File ? photo : null });
+  } catch (e) {
+    if (e instanceof ValidationError) return { error: e.message };
+    if (e instanceof AccessDenied) return { error: "Solo el equipo profesional tiene esta ficha." };
+    throw e;
+  }
+  revalidatePath("/cuenta");
+  return { ok: "Guardado. Tus clientes ya ven tu nombre, tu foto y tu registro SEREMI." };
 }

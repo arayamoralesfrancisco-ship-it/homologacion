@@ -1,5 +1,6 @@
 import { ActionForm } from "@/components/action-form";
 import { Field, Select, TextInput, YesNoUnknown } from "@/components/fields";
+import { MUTUALS } from "@/lib/mutual";
 import { saveProfileAction } from "./actions";
 
 type Profile = {
@@ -8,6 +9,7 @@ type Profile = {
   contactEmail: string | null;
   contactPhone: string | null;
   dotacion: number | null;
+  mutual: string | null;
   tieneTrabajadoresDependientes: boolean | null;
   entregaEpp: boolean | null;
   usaSustanciasQuimicas: boolean | null;
@@ -81,6 +83,14 @@ export function ProfileForm({
           name="contactPhone"
           defaultValue={profile?.contactPhone ?? ""}
         />
+      </Field>
+      <Field label="Mutual (organismo administrador)">
+        <Select name="mutual" defaultValue={profile?.mutual ?? ""}>
+          <option value="">No sé todavía</option>
+          {Object.entries(MUTUALS).map(([v, t]) => (
+            <option key={v} value={v}>{t}</option>
+          ))}
+        </Select>
       </Field>
       <YesNoUnknown
         name="dependientes"

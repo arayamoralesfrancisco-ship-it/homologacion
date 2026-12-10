@@ -6,6 +6,7 @@ import { AccessDenied } from "@/server/access";
 import { saveCompanyProfile, ValidationError } from "@/server/workers";
 import { answerInvitation, inviteContratista } from "@/server/relationships";
 import { parseTri } from "@/components/fields";
+import { parseMutual } from "@/lib/mutual";
 import type { FormState } from "@/components/action-form";
 
 const AGENTS = [
@@ -41,6 +42,7 @@ export async function saveProfileAction(
       contactEmail: email || null,
       contactPhone: String(fd.get("contactPhone") ?? "").trim() || null,
       dotacion,
+      mutual: parseMutual(fd.get("mutual")),
       tieneTrabajadores: dotacion === null ? null : dotacion > 0,
       tieneTrabajadoresDependientes: parseTri(fd.get("dependientes")),
       entregaEpp: parseTri(fd.get("epp")),

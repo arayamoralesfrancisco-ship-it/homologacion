@@ -7,8 +7,8 @@ import {
   BarChart3,
   Bell,
   Building2,
-  ClipboardList,
   CreditCard,
+  FilePlus2,
   FolderOpen,
   HardHat,
   House,
@@ -28,19 +28,19 @@ import { logoutAction } from "../login/actions";
 
 type Item = { href: string; label: string; short?: string; icon: LucideIcon; also?: string[]; soon?: boolean };
 type Group = { title?: string; items: Item[] };
-export type NavFlags = { isOrgAdmin: boolean; isPlatformAdmin: boolean; isTeam: boolean; isClient: boolean; unread: number };
+export type NavFlags = { isOrgAdmin: boolean; isPlatformAdmin: boolean; isTeam: boolean; isClient: boolean; isMandante: boolean; unread: number };
 
 const ITEMS = {
   inicio: { href: "/", label: "Inicio", icon: House },
-  solicitudes: { href: "/solicitudes", label: "Mis solicitudes", short: "Solicitudes", icon: ClipboardList },
+  pedir: { href: "/solicitudes/nueva", label: "Pedir documentos", short: "Pedir", icon: FilePlus2 },
+  misDocumentos: { href: "/documentos", label: "Mis documentos", short: "Documentos", icon: FolderOpen, also: ["/solicitudes"] },
   equipo: { href: "/equipo", label: "Bandeja del equipo", short: "Bandeja", icon: Inbox },
-  documentos: { href: "/documentos", label: "Documentos y expedientes", short: "Documentos", icon: FolderOpen },
   trabajadores: { href: "/trabajadores", label: "Trabajadores", icon: Users, also: ["/asignaciones"] },
   faenas: { href: "/contratos", label: "Faenas y servicios", icon: HardHat, also: ["/homologacion"] },
-  cumplimiento: { href: "/pendientes", label: "Requisitos y cumplimiento", short: "Cumplimiento", icon: ListChecks, also: ["/requisitos"] },
+  cumplimiento: { href: "/pendientes", label: "Control de documentos", short: "Control", icon: ListChecks, also: ["/requisitos"] },
   informes: { href: "/informes", label: "Informes", icon: BarChart3 },
-  organizacion: { href: "/mi-empresa", label: "Mi organización", icon: Building2 },
-  avisos: { href: "/avisos", label: "Notificaciones", icon: Bell },
+  organizacion: { href: "/mi-empresa", label: "Mi empresa", icon: Building2 },
+  avisos: { href: "/avisos", label: "Avisos", icon: Bell },
   perfil: { href: "/cuenta", label: "Mi perfil", icon: UserCircle },
   administracion: { href: "/administracion", label: "Administración", icon: Settings },
   suscripcion: { href: "/suscripcion", label: "Suscripción y pagos", icon: CreditCard },
@@ -53,21 +53,32 @@ function groups(f: NavFlags): Group[] {
     f.isOrgAdmin && ITEMS.suscripcion,
     f.isPlatformAdmin && ITEMS.plataforma,
   ].filter((i): i is Item => !!i);
+  // El cliente ve lo esencial: pedir, descargar y sus avisos. El resto queda en «Más herramientas».
+  const tools = f.isMandante
+    ? [ITEMS.informes, ITEMS.organizacion]
+    : [ITEMS.trabajadores, ITEMS.faenas, ITEMS.cumplimiento, ITEMS.informes, ITEMS.organizacion];
+  const mandanteMain = f.isMandante ? [{ ...ITEMS.faenas, label: "Faenas y contratistas" }, { ...ITEMS.cumplimiento, label: "Control de contratistas" }] : [];
   return [
     ...(f.isTeam ? [{ title: "Equipo Homologa", items: [ITEMS.equipo] }] : []),
     ...(f.isClient
-      ? [{ items: [ITEMS.inicio, ITEMS.solicitudes, ITEMS.documentos, ITEMS.trabajadores, ITEMS.faenas, ITEMS.cumplimiento, ITEMS.informes] }]
+      ? [
+          { items: [ITEMS.inicio, ...(f.isOrgAdmin ? [ITEMS.pedir] : []), ITEMS.misDocumentos, ...mandanteMain, ITEMS.avisos] },
+          { title: "Más herramientas", items: tools },
+        ]
       : []),
-    { title: "Tu cuenta", items: [...(f.isClient ? [ITEMS.organizacion] : []), ITEMS.avisos, ITEMS.perfil] },
+    { title: "Tu cuenta", items: [...(f.isClient ? [] : [ITEMS.avisos]), ITEMS.perfil] },
     ...(admin.length ? [{ title: "Administración", items: admin }] : []),
   ];
 }
 
 const mobileTabs = (f: NavFlags): Item[] =>
-  f.isClient ? [ITEMS.inicio, ITEMS.solicitudes, ITEMS.documentos, ITEMS.cumplimiento] : [ITEMS.equipo, ITEMS.avisos, ITEMS.perfil, ITEMS.inicio];
+  f.isClient
+    ? [ITEMS.inicio, ...(f.isOrgAdmin ? [ITEMS.pedir] : []), ITEMS.misDocumentos, ITEMS.avisos]
+    : [ITEMS.equipo, ITEMS.avisos, ITEMS.perfil, ITEMS.inicio];
 
 function isActive(pathname: string, item: Item) {
   if (item.href === "/") return pathname === "/";
+  if (pathname.startsWith("/solicitudes/nueva")) return item.href === "/solicitudes/nueva";
   return [item.href, ...(item.also ?? [])].some((h) => pathname === h || pathname.startsWith(`${h}/`));
 }
 
@@ -171,7 +182,7 @@ export function MobileNav({ flags }: { flags: NavFlags }) {
   return (
     <>
       <nav aria-label="Accesos rápidos" className="fixed inset-x-0 bottom-0 z-30 border-t border-borde bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
-        <ul className="grid grid-cols-5">
+        <ul className="grid auto-cols-fr grid-flow-col">
           {mobileTabs(flags).map((item) => {
             const active = isActive(pathname, item);
             const Icon = item.icon;
@@ -182,7 +193,15 @@ export function MobileNav({ flags }: { flags: NavFlags }) {
                   aria-current={active ? "page" : undefined}
                   className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${active ? "text-marino" : "text-slate-500"}`}
                 >
-                  <Icon className={`size-5 ${active ? "text-emerald-700" : ""}`} aria-hidden />
+                  <span className="relative">
+                    <Icon className={`size-5 ${active ? "text-emerald-700" : ""}`} aria-hidden />
+                    {item.href === "/avisos" && flags.unread > 0 && (
+                      <span className="tabular absolute -top-1.5 -right-2.5 rounded-full bg-red-700 px-1 text-[10px] leading-4 font-semibold text-white">
+                        {flags.unread}
+                        <span className="sr-only"> sin leer</span>
+                      </span>
+                    )}
+                  </span>
                   {item.short ?? item.label}
                 </Link>
               </li>
