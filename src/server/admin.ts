@@ -7,7 +7,7 @@ import { newToken, sha256 } from "./crypto";
 import { hashPassword, passwordProblem, verifyPassword } from "./auth/password";
 import { normalizeEmail } from "./auth/login";
 import { normalizeRut } from "@/lib/rut";
-import { appUrl, sendMail } from "./mail";
+import { appUrl, esc, sendMail } from "./mail";
 import type { MemberRole, OrganizationKind, RelationshipStatus } from "@/generated/prisma/client";
 
 /**
@@ -215,7 +215,6 @@ export async function requestPasswordReset(rawEmail: string, ip: string | null, 
   return { token };
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function resetEmailHtml(name: string, link: string) {
   return `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0f2544">
 <h1 style="font-size:24px">Hola ${esc(name)}</h1>

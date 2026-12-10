@@ -4,6 +4,7 @@ import { AccessDenied, type AccessContext } from "./access";
 import { startOfToday } from "@/lib/dates";
 import type { MemberRole } from "@/generated/prisma/client";
 import { sendPush } from "./push";
+import { noticeEmail, sendMail } from "./mail";
 
 /**
  * Avisos dentro de la aplicación. Cada persona puede desactivar cada tipo de aviso.
@@ -45,7 +46,7 @@ export async function notifyOrganization(n: NewNotification) {
 }
 
 /**
- * Avisa a personas concretas: en la campanita y, si activaron las notificaciones emergentes, en su dispositivo.
+ * Avisa a personas concretas: en la campanita, por correo y, si activaron las notificaciones emergentes, en su dispositivo.
  * organizationId es la empresa a la que se refiere el aviso.
  */
 export async function notifyUsers(userIds: string[], n: Omit<NewNotification, "roles">) {
@@ -56,6 +57,10 @@ export async function notifyUsers(userIds: string[], n: Omit<NewNotification, "r
   });
   const mutedIds = new Set(muted.map((m) => m.userId));
   const targets = [...new Set(userIds)].filter((id) => !mutedIds.has(id));
+  // Un aviso que no se repite (dedupKey) tampoco se vuelve a enviar por correo.
+  const already = n.dedupKey
+    ? new Set((await db.notification.findMany({ where: { userId: { in: targets }, dedupKey: n.dedupKey }, select: { userId: true } })).map((x) => x.userId))
+    : new Set<string>();
   const res = await db.notification.createMany({
     data: targets.map((userId) => ({
       userId,
@@ -69,7 +74,17 @@ export async function notifyUsers(userIds: string[], n: Omit<NewNotification, "r
     skipDuplicates: true,
   });
   await sendPush(targets, n);
+  await emailUsers(targets.filter((id) => !already.has(id)), n);
   return res.count;
+}
+
+async function emailUsers(userIds: string[], n: { title: string; body?: string | null; href?: string | null }) {
+  if (!userIds.length) return;
+  const users = await db.user.findMany({ where: { id: { in: userIds }, active: true }, select: { email: true } });
+  const mail = noticeEmail(n);
+  // Un correo que falla nunca impide el aviso en la aplicación.
+  const results = await Promise.allSettled(users.map((u) => sendMail({ to: u.email, ...mail })));
+  for (const r of results) if (r.status === "rejected") console.error("[mail] no se pudo enviar un aviso", r.reason);
 }
 
 /** Avisa a los profesionales del equipo (todos, o solo los de un rol). */

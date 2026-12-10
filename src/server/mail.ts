@@ -32,3 +32,20 @@ export function appUrl() {
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
   return "http://localhost:3000";
 }
+
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Correo de aviso: el mismo título y texto de la campanita, con un botón a la pantalla. */
+export function noticeEmail(n: { title: string; body?: string | null; href?: string | null }) {
+  const link = `${appUrl()}${n.href ?? "/avisos"}`;
+  return {
+    subject: n.title,
+    text: `${n.title}\n\n${n.body ?? ""}\n\nAbrir: ${link}\n\nPuedes desactivar este tipo de aviso en Avisos → Preferencias.`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0f2544">
+<h1 style="font-size:22px">${esc(n.title)}</h1>
+${n.body ? `<p style="font-size:17px">${esc(n.body)}</p>` : ""}
+<p style="text-align:center;margin:32px 0"><a href="${esc(link)}" style="background:#00b871;color:#0f2544;font-weight:bold;font-size:18px;padding:16px 28px;border-radius:14px;text-decoration:none;display:inline-block">VER EN HOMOLOGA PREVENCIÓN</a></p>
+<p style="font-size:13px;color:#64748b">Puedes desactivar este tipo de aviso en Avisos → Preferencias.</p>
+</div>`,
+  };
+}
