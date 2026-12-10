@@ -5,6 +5,7 @@ import { AccessDenied, getAccessContext } from "@/server/access";
 import { importCatalog } from "@/server/catalog/import";
 import { ValidationError } from "@/server/workers";
 import { MAX_REGISTRATIONS_PER_IP_HOUR, registerAccount } from "@/server/registration";
+import { renderTemplate } from "@/server/templates";
 import {
   GENERABLE,
   MISSING,
@@ -156,3 +157,39 @@ function dv(body: string) {
   const r = 11 - (sum % 11);
   return r === 11 ? "0" : r === 10 ? "K" : String(r);
 }
+
+describe("Plantillas según la ley chilena", () => {
+  const ctx = {
+    empresa: "Andamios del Sur SpA",
+    rut: "76.123.456-0",
+    tipo: "Subcontratista" as const,
+    actividad: "Montaje de andamios",
+    dotacion: 30,
+    faena: "Planta Norte",
+    ubicacion: "Calama",
+    contratante: "Montajes SpA",
+    tareas: "trabajo en altura",
+    epp: false,
+    quimicos: true,
+    exposiciones: true,
+    licencias: false,
+    peligrosas: true,
+  };
+
+  it("todo documento generable tiene plantilla, con los datos del cliente y solo la firma por completar", () => {
+    for (const code of Object.keys(GENERABLE)) {
+      const text = renderTemplate(code, "Documento", ctx);
+      expect(text, code).not.toBeNull();
+      expect(text).toContain("Andamios del Sur SpA");
+      expect(text).toContain("MARCO NORMATIVO");
+      expect(text!.split(MISSING).length - 1, code).toBe(1); // solo el representante legal
+    }
+  });
+
+  it("adapta el contenido a las respuestas", () => {
+    expect(renderTemplate("DL-10", "EPP", ctx)).toContain("hoy no entrega EPP");
+    expect(renderTemplate("DL-02", "RIOHS", ctx)).toContain("Comité Paritario");
+    expect(renderTemplate("DL-02", "RIOHS", { ...ctx, dotacion: 5 })).toContain("menos de 10 trabajadores");
+    expect(renderTemplate("DL-02", "RIOHS", { ...ctx, actividad: null })).toContain(`${MISSING}: actividad`);
+  });
+});

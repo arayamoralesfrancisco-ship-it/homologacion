@@ -16,6 +16,7 @@
 | D13 | Registro público en `/registro` con 3 opciones grandes (mandante, contratista, subcontratista). Límite de 5 registros por IP y hora | Pedido del dueño: entrar solo, sin invitación | Alta solo por el administrador de la plataforma |
 | D14 | **Servicio de documentos:** el cliente responde preguntas simples; la app detecta lo que le falta con el catálogo existente y genera una **propuesta** por documento. Prevencionista y abogado la revisan, editan y aprueban **dentro de la app** (`/equipo`). Al aprobar se genera el PDF con nombre, fecha, versión y huella | Pedido del dueño: "hagamos todo por aplicación". Resuelve las pendientes 2 y 3: conviven el autoservicio y el servicio | Revisión por correo |
 | D15 | Las propuestas usan una **plantilla base** que rellena los datos del cliente y marca con `[COMPLETAR…]` lo que debe redactar el profesional. **No se puede aprobar** mientras quede alguna marca | La app no inventa contenido legal; el texto final lo pone el equipo. `shortcut:` en `src/server/service.ts` (`GENERABLE`): la lista de documentos generables y quién los aprueba está en el código; pasarla a la base cuando el equipo entregue sus plantillas | Generar el texto completo con IA |
+| D18 | **Plantillas según la ley chilena** (`src/server/templates.ts`, versión `plantilla-cl-v1`) para los 17 documentos generables: marco normativo (Ley 16.744, DS 44, DS 594, Código del Trabajo, Ley 21.643, DS 76, DS 57, entre otros), alcance, responsables, desarrollo y formato de registro, adaptados a las respuestas del cliente. Solo queda por completar el representante legal | Pedido del dueño (2026-12-10). Cada plantilla debe ser validada una vez por el abogado y el prevencionista antes de usarse con clientes reales | Texto libre generado con IA en cada solicitud |
 | D16 | Versiones de propuesta y mensajes **de solo inserción** (trigger `append_only`) | Respaldo ante una fiscalización: se ve quién cambió qué y cuándo | — |
 | D17 | Avisos: campanita (siempre) + **Web Push** opcional con claves VAPID; dependencia `web-push` | Pedido del dueño: "las dos". Sin claves la app funciona igual | Servicio externo de notificaciones |
 | D10 | Insignias de "sin leer" en `red-700` en vez de `coral` | Coral con texto blanco da 3,76:1, bajo AA | — |
@@ -23,7 +24,7 @@
 ## Decisiones pendientes (requieren al dueño)
 
 1–3. Resueltas el 2026-12-10 (D12–D14).
-5. **Plantillas reales:** el equipo debe entregar o aprobar el texto de cada documento generable (hoy plantilla base con `[COMPLETAR…]`).
+5. **Validar las plantillas (D18):** el abogado y el prevencionista deben revisar una vez cada plantilla. El Reglamento Interno trae la estructura de títulos; el articulado completo lo redacta el abogado.
 6. **Avisos por cambio de ley:** no construidos; requieren definir fuentes oficiales y quién las revisa.
 4. **Sección Ayuda:** no hay contenido. Definir si es una página de preguntas frecuentes, un contacto o ambos.
 5. **Logo definitivo:** el actual es provisorio (escudo de Lucide con el nombre). Reemplazar cuando exista diseño de marca.

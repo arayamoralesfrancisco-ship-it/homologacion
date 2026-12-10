@@ -1,4 +1,5 @@
 import "server-only";
+import { MISSING, renderTemplate } from "./templates";
 import { createHash, randomUUID } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { db } from "./db";
@@ -40,9 +41,9 @@ export const GENERABLE: Record<string, ProfessionalRole> = {
   "DL-29": "PREVENCIONISTA",
 };
 
-export const TEMPLATE_VERSION = "plantilla-base-v1";
+export const TEMPLATE_VERSION = "plantilla-cl-v1";
 /** Marca de lo que falta. Un documento con esta marca no se puede aprobar. */
-export const MISSING = "[COMPLETAR";
+export { MISSING };
 
 export type RequestAnswers = {
   faena?: string;
@@ -368,7 +369,21 @@ export async function readDelivered(ctx: AccessContext, id: string, ip: string |
 // ---------- Borrador y PDF ----------
 
 type DraftInput = {
-  org: { legalName: string; rut: string; kind: string; isSubcontractor: boolean; companyProfile: { economicActivity: string | null; dotacion: number | null } | null };
+  org: {
+    legalName: string;
+    rut: string;
+    kind: string;
+    isSubcontractor: boolean;
+    companyProfile: {
+      economicActivity: string | null;
+      dotacion: number | null;
+      entregaEpp?: boolean | null;
+      usaSustanciasQuimicas?: boolean | null;
+      tieneExposiciones?: boolean | null;
+      cargosRequierenLicencias?: boolean | null;
+      tareasConProcedimiento?: boolean | null;
+    } | null;
+  };
   need: string;
   answers: RequestAnswers;
   item: { originalText: string; explanatoryText: string | null; expectedEvidence: string | null; legalReference: string | null; requirement: { code: string } };
@@ -377,9 +392,37 @@ type DraftInput = {
 
 const fill = (v: string | number | null | undefined, what: string) => (v === null || v === undefined || v === "" ? `${MISSING}: ${what}]` : String(v));
 
-/** Borrador a partir de los datos del cliente. No inventa contenido legal: lo que falta queda marcado. */
+const antecedentes = (need: string, answers: RequestAnswers, applicability: string) => [
+  ...(applicability === "REVISION" ? ["", "Aplicabilidad: requiere confirmación del profesional con los antecedentes del cliente."] : []),
+  "",
+  "ANTECEDENTES ENTREGADOS POR EL CLIENTE",
+  `Necesidad: ${need}`,
+  ...(answers.inicio ? [`Inicio estimado: ${answers.inicio}`] : []),
+  ...(answers.trabajadores ? [`Trabajadores en la faena: ${answers.trabajadores}`] : []),
+  ...(answers.tareasCriticas ? [`Tareas críticas declaradas: ${answers.tareasCriticas}`] : []),
+];
+
+/** Borrador a partir de los datos del cliente y la plantilla según la ley chilena; lo que falta queda marcado. */
 export function buildDraft({ org, need, answers, item, applicability }: DraftInput) {
   const tipo = org.kind === "MANDANTE" ? "Mandante" : org.isSubcontractor ? "Subcontratista" : "Contratista";
+  const p = org.companyProfile;
+  const fromTemplate = renderTemplate(item.requirement.code, item.originalText, {
+    empresa: org.legalName,
+    rut: org.rut,
+    tipo,
+    actividad: p?.economicActivity ?? null,
+    dotacion: p?.dotacion ?? null,
+    faena: answers.faena || null,
+    ubicacion: answers.ubicacion || null,
+    contratante: answers.contratante || null,
+    tareas: answers.tareasCriticas || null,
+    epp: p?.entregaEpp ?? null,
+    quimicos: p?.usaSustanciasQuimicas ?? null,
+    exposiciones: p?.tieneExposiciones ?? null,
+    licencias: p?.cargosRequierenLicencias ?? null,
+    peligrosas: p?.tareasConProcedimiento ?? null,
+  });
+  if (fromTemplate) return [fromTemplate, ...antecedentes(need, answers, applicability)].join("\n");
   return [
     item.originalText.toUpperCase(),
     "",
