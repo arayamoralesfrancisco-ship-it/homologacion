@@ -304,6 +304,153 @@ const TEMPLATES: Record<string, (c: TemplateContext) => Template> = {
     registros: ["Copias de las DIAT/DIEP.", "Informes de investigación.", "Seguimiento de las medidas correctivas."],
   }),
 
+  "DL-17": (c) => ({
+    normas: [
+      "Ley 16.744: el empleador debe vigilar las condiciones de trabajo y la salud de los trabajadores expuestos.",
+      "DS 594: condiciones sanitarias y ambientales básicas y límites permisibles de exposición.",
+      "DS 109: calificación y evaluación de accidentes del trabajo y enfermedades profesionales.",
+      "DS 44 (2024): gestión preventiva de los riesgos laborales.",
+      "Protocolos de vigilancia del Ministerio de Salud aplicables (ver DL-27).",
+    ],
+    objetivo: `Planificar y registrar la vigilancia del ambiente de trabajo y de la salud de los trabajadores de ${c.empresa} expuestos a agentes de riesgo.`,
+    alcance: `Puestos de trabajo con exposición a agentes físicos, químicos, biológicos, ergonómicos o psicosociales en ${base(c).lugar}.`,
+    responsables: [
+      "Empleador: solicitar las evaluaciones a su organismo administrador, enviar a los trabajadores a sus exámenes y aplicar las medidas indicadas.",
+      "Prevencionista: identificar los agentes, coordinar las evaluaciones y hacer seguimiento.",
+      "Organismo administrador (mutualidad o ISL): evaluar el ambiente y realizar la vigilancia de salud.",
+    ],
+    desarrollo: [
+      ...(c.exposiciones === false ? ["Nota: el cliente declaró que no hay exposiciones a agentes de salud. Confirmar en terreno antes de firmar."] : []),
+      "1. Identificación de agentes por puesto de trabajo, a partir de la matriz de riesgos (DL-05).",
+      "2. Vigilancia ambiental: evaluación cualitativa y, cuando corresponda, mediciones del organismo administrador comparadas con los límites del DS 594.",
+      "3. Vigilancia de salud: ingreso de los trabajadores expuestos al programa del organismo administrador (exámenes preocupacionales, ocupacionales periódicos y de egreso según el protocolo).",
+      "4. Medidas de control según los resultados, priorizando eliminar o reducir el agente en su origen.",
+      "5. Reevaluación con la periodicidad que indique el protocolo o el organismo administrador.",
+      ...tabla(["Puesto", "Agente", "Protocolo", "Fecha evaluación ambiental", "Resultado", "Trabajadores expuestos", "Exámenes (fecha)", "Medidas", "Próxima evaluación"]),
+    ],
+    registros: ["Informes técnicos del organismo administrador.", "Nómina de trabajadores expuestos.", "Certificados de exámenes y su seguimiento (con resguardo de la confidencialidad médica)."],
+  }),
+
+  "DL-18": (c) => {
+    const obligatorio = c.dotacion !== null && c.dotacion > 25;
+    return {
+      normas: [
+        "Ley 16.744, art. 66: Comité Paritario de Higiene y Seguridad en empresas, faenas o sucursales con más de 25 trabajadores.",
+        "DS 44 (2024): constitución, funcionamiento y funciones de los Comités Paritarios.",
+        "DS 76 (2006): Comité Paritario de Faena en obras con contratistas y subcontratistas.",
+      ],
+      objetivo: `Constituir y hacer funcionar el Comité Paritario de Higiene y Seguridad de ${c.empresa}, y dejar respaldo de su trabajo.`,
+      alcance: `${c.empresa}, en ${base(c).lugar}.`,
+      responsables: [
+        "Empleador: designar a sus representantes, convocar la elección de los trabajadores y dar las facilidades para que el comité funcione.",
+        "Trabajadores: elegir a sus representantes por votación secreta.",
+        "Comité Paritario: cumplir sus funciones y llevar actas de cada reunión.",
+        "Prevencionista: asesorar al comité y participar en sus reuniones.",
+      ],
+      desarrollo: [
+        obligatorio
+          ? `La empresa declara ${c.dotacion} trabajadores: le corresponde constituir Comité Paritario.`
+          : "Con 25 trabajadores o menos no es obligatorio el Comité Paritario; corresponde Delegado de Seguridad y Salud en el Trabajo (ver DL-19). Confirmar la dotación antes de firmar.",
+        "A. CONSTITUCIÓN",
+        "1. Integración: 3 representantes del empleador y 3 representantes de los trabajadores, titulares, con sus respectivos suplentes.",
+        "2. Elección de los representantes de los trabajadores por votación secreta y directa, convocada con anticipación; se levanta acta de la elección.",
+        "3. Constitución dentro del plazo legal desde que la empresa cumple la dotación; acta de constitución con elección de presidente y secretario.",
+        "4. Duración del mandato y fuero del representante titular de los trabajadores según la ley.",
+        "B. FUNCIONES",
+        "1. Asesorar e instruir a los trabajadores en el uso correcto de los elementos de protección personal.",
+        "2. Vigilar el cumplimiento de las medidas de prevención, higiene y seguridad por la empresa y los trabajadores.",
+        "3. Investigar las causas de los accidentes del trabajo y enfermedades profesionales.",
+        "4. Decidir si un accidente o enfermedad se debió a negligencia inexcusable del trabajador.",
+        "5. Indicar la adopción de las medidas de higiene y seguridad que sirvan para la prevención de los riesgos.",
+        "6. Promover la realización de cursos de capacitación profesional para los trabajadores.",
+        "C. FUNCIONAMIENTO",
+        "1. Reunión ordinaria una vez al mes, y extraordinaria cuando lo pidan conjuntamente un representante de cada parte o cuando ocurra un accidente grave o fatal.",
+        "2. Programa de trabajo anual con actividades, responsables y plazos.",
+        "Formato de acta de reunión: N° de acta | Fecha y hora | Asistentes (titulares/suplentes) | Temas tratados | Acuerdos | Responsable | Plazo | Firma de los asistentes.",
+      ],
+      registros: ["Acta de elección de los representantes de los trabajadores.", "Acta de constitución del comité.", "Actas de todas las reuniones.", "Programa de trabajo anual y su seguimiento.", "Informes de investigación de accidentes realizados por el comité."],
+    };
+  },
+
+  "DL-19": (c) => ({
+    normas: [
+      "DS 44 (2024): Delegado de Seguridad y Salud en el Trabajo en entidades empleadoras que no están obligadas a constituir Comité Paritario.",
+      "Ley 16.744, art. 66.",
+    ],
+    objetivo: `Elegir y dejar constancia del Delegado de Seguridad y Salud en el Trabajo de ${c.empresa}, y de sus funciones.`,
+    alcance: `Trabajadores de ${c.empresa} en ${base(c).lugar}.`,
+    responsables: [
+      "Empleador: convocar la elección, dar facilidades al delegado y considerar sus observaciones.",
+      "Trabajadores: elegir al delegado.",
+      "Delegado: cumplir sus funciones y dejar registro de sus actividades.",
+    ],
+    desarrollo: [
+      c.dotacion !== null && c.dotacion > 25
+        ? `Nota: la empresa declara ${c.dotacion} trabajadores; con más de 25 corresponde Comité Paritario (DL-18). Confirmar si este documento aplica.`
+        : `La empresa declara ${base(c).dotacion} trabajadores. Verificar en el DS 44 si con esa dotación corresponde elegir delegado.`,
+      "1. Elección: los trabajadores eligen al delegado por votación; se levanta acta con los votos y el resultado.",
+      "2. Funciones: canalizar las inquietudes de los trabajadores en seguridad y salud, vigilar el cumplimiento de las medidas preventivas, participar en la identificación de peligros y en la investigación de accidentes, y promover la capacitación.",
+      "3. Capacitación del delegado en seguridad y salud en el trabajo, con apoyo del organismo administrador.",
+      "4. Reunión periódica del delegado con el empleador para revisar las condiciones de trabajo.",
+      "Formato de acta de elección: Fecha | Trabajadores con derecho a voto | Votantes | Candidatos y votos | Delegado electo (nombre, RUT, cargo) | Firmas del empleador, del delegado y de dos trabajadores como testigos.",
+    ],
+    registros: ["Acta de elección del delegado.", "Registro de sus actividades y reuniones con el empleador.", "Certificado de capacitación del delegado."],
+  }),
+
+  "DL-20": (c) => {
+    const obligatorio = c.dotacion !== null && c.dotacion > 100;
+    return {
+      normas: [
+        "Ley 16.744, art. 66: Departamento de Prevención de Riesgos en empresas con más de 100 trabajadores, dirigido por un experto en prevención de riesgos.",
+        "DS 44 (2024): organización y funciones del Departamento de Prevención y categorías del experto.",
+        "DS 76 (2006): Departamento de Prevención de Faena cuando la obra supera los 100 trabajadores en total.",
+      ],
+      objetivo: `Organizar el Departamento de Prevención de Riesgos de ${c.empresa} y definir sus funciones, recursos y responsable.`,
+      alcance: `Todas las áreas y faenas de ${c.empresa}, incluida ${base(c).lugar}.`,
+      responsables: [
+        "Gerencia: crear el departamento, asignarle recursos y darle acceso a la información.",
+        "Experto en prevención de riesgos a cargo: el profesional que firma este documento, con su número de registro SEREMI.",
+        "Jefaturas: aplicar las medidas que el departamento indique.",
+      ],
+      desarrollo: [
+        obligatorio
+          ? `La empresa declara ${c.dotacion} trabajadores: le corresponde Departamento de Prevención de Riesgos.`
+          : "Con 100 trabajadores o menos el Departamento de Prevención no es obligatorio; puede mantenerse como buena práctica. Confirmar la dotación antes de firmar.",
+        "1. Dependencia: el departamento depende directamente de la gerencia y su jefe es un experto en prevención de riesgos de la categoría que exige el DS 44 según el tamaño y el riesgo de la empresa.",
+        "2. Funciones: reconocer y evaluar los riesgos; controlarlos; acción educativa de prevención; registrar y analizar los accidentes y enfermedades; asesorar técnicamente al Comité Paritario, a las jefaturas y a los trabajadores.",
+        "3. Programa anual de prevención (ver DL-06) con metas, actividades, responsables y plazos.",
+        "4. Indicadores mensuales: tasa de accidentabilidad, tasa de siniestralidad, días perdidos y cumplimiento del programa.",
+        "5. Informe periódico a la gerencia y al Comité Paritario.",
+      ],
+      registros: ["Documento de creación del departamento firmado por la gerencia.", "Antecedentes del experto: título, registro SEREMI y contrato.", "Programa anual, informes e indicadores."],
+    };
+  },
+
+  "DL-26": (c) => ({
+    normas: [
+      "Ley 16.744 y DS 44 (2024): el empleador debe asegurar que cada trabajador esté capacitado y autorizado para las tareas que realiza.",
+      "Ley 18.290 (Ley de Tránsito): licencia de conducir de la clase que corresponda al vehículo o máquina.",
+      "Normativa SEC para instaladores eléctricos y de gas autorizados, cuando aplique.",
+      "Normas chilenas y del fabricante para trabajo en altura, izaje y espacios confinados.",
+    ],
+    objetivo: `Identificar qué cargos de ${c.empresa} requieren licencias, autorizaciones o competencias especiales, y mantener el respaldo vigente de cada trabajador.`,
+    alcance: `Cargos que conducen vehículos, operan equipos o maquinaria, o hacen trabajos críticos${c.tareas ? ` (${inSentence(c.tareas)})` : ""}.`,
+    responsables: [
+      "Empleador: verificar la licencia o competencia antes de asignar la tarea y controlar su vencimiento.",
+      "Prevencionista: definir los requisitos por cargo y autorizar internamente las tareas críticas.",
+      "Trabajador: mantener vigentes sus licencias y avisar cualquier cambio.",
+    ],
+    desarrollo: [
+      ...(c.licencias === false ? ["Nota: el cliente declaró que ningún cargo requiere licencias. Confirmar antes de firmar."] : []),
+      "1. Matriz de requisitos por cargo: licencia de conducir (clase), operador de grúa horquilla u otra maquinaria, rigger o señalero, trabajo en altura, espacios confinados, soldadura, electricista o instalador autorizado, manejo de sustancias peligrosas.",
+      "2. Verificación antes del ingreso a la faena: copia del documento, revisión de vigencia y, si corresponde, consulta en la fuente oficial.",
+      "3. Autorización interna escrita para tareas críticas, firmada por el prevencionista, después de verificar la capacitación y la aptitud.",
+      "4. Control de vencimientos con aviso anticipado y retiro de la tarea si el documento vence.",
+      ...tabla(["Nombre", "RUT", "Cargo", "Licencia o competencia", "N° o institución", "Fecha de emisión", "Vencimiento", "Autorización interna (fecha)", "Firma"]),
+    ],
+    registros: ["Copias de licencias y certificados vigentes.", "Autorizaciones internas firmadas.", "Control de vencimientos."],
+  }),
+
   "DL-27": (c) => ({
     normas: [
       "Protocolos de vigilancia del Ministerio de Salud, según los riesgos presentes:",
@@ -336,6 +483,19 @@ const TEMPLATES: Record<string, (c: TemplateContext) => Template> = {
       "Encargados de prevención de cada empresa: participar en la coordinación.",
     ],
     desarrollo: [
+      ...(c.tipo === "Mandante"
+        ? [
+            "A. REGLAMENTO ESPECIAL PARA EMPRESAS CONTRATISTAS Y SUBCONTRATISTAS (DS 76)",
+            `1. ${c.empresa}, como empresa principal, dicta este reglamento especial, obligatorio para todas las empresas contratistas y subcontratistas que trabajen en la obra o faena.`,
+            "2. Requisitos de ingreso: afiliación al organismo administrador, matriz de riesgos y procedimientos de sus tareas, nómina de trabajadores con su información de riesgos (IRL/DAS), EPP certificados y licencias o competencias exigidas.",
+            "3. Obligaciones de las contratistas: cumplir la normativa de seguridad y salud, este reglamento y las instrucciones de la empresa principal; informar de inmediato los accidentes; participar en la coordinación.",
+            "4. Fiscalización: inspecciones de la empresa principal, con registro de observaciones y plazos de corrección; facultad de detener trabajos ante riesgo grave e inminente.",
+            "5. Sanciones por incumplimiento, según el contrato con cada empresa.",
+            "B. SISTEMA DE GESTIÓN DE LA SEGURIDAD Y SALUD EN EL TRABAJO DE LA FAENA (DS 76)",
+            "Obligatorio cuando la obra o faena supera los 50 trabajadores en total, sumando los de todas las empresas. Elementos: política, organización, planificación (programa de trabajo de la faena), evaluación del desempeño y acción para la mejora continua.",
+            "C. COORDINACIÓN",
+          ]
+        : []),
       "1. Antes de iniciar: entrega de documentación (matriz de riesgos, procedimientos, nómina de trabajadores, afiliación al organismo administrador).",
       "2. Reunión de coordinación de inicio y reuniones periódicas.",
       "3. Cumplimiento del Reglamento Especial para empresas contratistas y subcontratistas de la empresa principal (DS 76).",

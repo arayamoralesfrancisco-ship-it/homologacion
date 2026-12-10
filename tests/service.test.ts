@@ -236,6 +236,13 @@ describe("Plantillas según la ley chilena", () => {
     expect(renderTemplate("DL-10", "EPP", ctx)).toContain("hoy no entrega EPP");
     expect(renderTemplate("DL-02", "RIOHS", ctx)).toContain("Comité Paritario");
     expect(renderTemplate("DL-02", "RIOHS", { ...ctx, dotacion: 5 })).toContain("menos de 10 trabajadores");
+    // Mandante: reglamento especial para contratistas y sistema de gestión de la faena (DS 76).
+    expect(renderTemplate("DL-28", "Coordinación", { ...ctx, tipo: "Mandante" })).toContain("REGLAMENTO ESPECIAL PARA EMPRESAS CONTRATISTAS");
+    expect(renderTemplate("DL-28", "Coordinación", ctx)).not.toContain("REGLAMENTO ESPECIAL PARA EMPRESAS CONTRATISTAS");
+    // Comité Paritario y Departamento de Prevención según la dotación.
+    expect(renderTemplate("DL-18", "CPHS", ctx)).toContain("le corresponde constituir Comité Paritario");
+    expect(renderTemplate("DL-18", "CPHS", { ...ctx, dotacion: 12 })).toContain("Delegado de Seguridad");
+    expect(renderTemplate("DL-20", "Depto", { ...ctx, dotacion: 150 })).toContain("le corresponde Departamento de Prevención");
     expect(renderTemplate("DL-02", "RIOHS", { ...ctx, actividad: null })).toContain(`${MISSING}: actividad`);
     const riohs = renderTemplate("DL-02", "RIOHS", ctx)!;
     expect(riohs).toMatch(/Artículo 1\. /);

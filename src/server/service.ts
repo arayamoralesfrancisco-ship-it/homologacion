@@ -19,7 +19,8 @@ import type { ProfessionalRole } from "@/generated/prisma/client";
 /**
  * Documentos del catálogo (hoja «Documentos legales») que el equipo elabora, y quién los firma.
  * Por ahora el equipo es un prevencionista de riesgos habilitado por la SEREMI: firma todos (D20).
- * Los demás (contratos, liquidaciones, cotizaciones, etc.) los genera la propia empresa o un tercero.
+ * Son todos los de prevención de riesgos. Los demás (contratos, liquidaciones, cotizaciones, mutualidad,
+ * Mi DT) los emite la propia empresa o un tercero.
  * shortcut: lista fija en código; cuando el equipo administre plantillas, moverla a la base de datos.
  */
 export const GENERABLE: Record<string, ProfessionalRole> = {
@@ -37,12 +38,17 @@ export const GENERABLE: Record<string, ProfessionalRole> = {
   "DL-13": "PREVENCIONISTA",
   "DL-14": "PREVENCIONISTA",
   "DL-15": "PREVENCIONISTA",
+  "DL-17": "PREVENCIONISTA",
+  "DL-18": "PREVENCIONISTA",
+  "DL-19": "PREVENCIONISTA",
+  "DL-20": "PREVENCIONISTA",
+  "DL-26": "PREVENCIONISTA",
   "DL-27": "PREVENCIONISTA",
   "DL-28": "PREVENCIONISTA",
   "DL-29": "PREVENCIONISTA",
 };
 
-export const TEMPLATE_VERSION = "plantilla-cl-v2";
+export const TEMPLATE_VERSION = "plantilla-cl-v3";
 /** Marca de lo que falta. Un documento con esta marca no se puede aprobar. */
 export { MISSING };
 
