@@ -5,7 +5,7 @@ export const roleName = { PREVENCIONISTA: "Prevencionista", ABOGADO: "Abogado" }
 export const teamDocStatus: Record<string, { label: string; tone: Tone }> = {
   EN_REVISION: { label: "Por revisar", tone: "info" },
   INFORMACION_PENDIENTE: { label: "Esperando al cliente", tone: "warn" },
-  ENTREGADO: { label: "Aprobado y entregado", tone: "ok" },
+  ENTREGADO: { label: "Firmado y entregado", tone: "ok" },
 };
 
 export const teamRequestStatus: Record<string, { label: string; tone: Tone }> = {

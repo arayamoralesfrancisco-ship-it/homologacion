@@ -1,13 +1,13 @@
 import "server-only";
 import { MISSING, renderTemplate } from "./templates";
 import { createHash, randomUUID } from "node:crypto";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { db } from "./db";
 import { audit } from "./audit";
 import { AccessDenied, type AccessContext } from "./access";
 import { ValidationError, ensureCompanyBook, getChecklist, saveCompanyProfile, type CompanyProfileInput } from "./workers";
 import { notifyOrganization, notifyTeam } from "./notifications";
 import { getStorage } from "./storage";
+import { MAX_FILE_BYTES } from "./evidence";
 import type { ProfessionalRole } from "@/generated/prisma/client";
 
 /**
@@ -191,7 +191,7 @@ export function listDelivered(ctx: AccessContext) {
   return db.serviceDocument.findMany({
     where: { status: "ENTREGADO", organizationId: { in: ctx.memberships.map((m) => m.organizationId) } },
     orderBy: { approvedAt: "desc" },
-    select: { id: true, code: true, title: true, approvedAt: true, approvedVersion: true, sha256: true, requestId: true },
+    select: { id: true, code: true, title: true, approvedAt: true, approvedVersion: true, deliveredFileNumber: true, mimeType: true, sha256: true, requestId: true },
   });
 }
 
@@ -241,8 +241,9 @@ export async function getDocumentForTeam(ctx: AccessContext, id: string) {
   const doc = await db.serviceDocument.findUnique({
     where: { id },
     include: {
-      request: { include: { organization: { select: { legalName: true } } } },
+      request: { include: { organization: { select: { legalName: true, companyProfile: { select: { dotacion: true } } } } } },
       versions: { orderBy: { version: "desc" } },
+      files: { orderBy: { number: "desc" } },
     },
   });
   return doc && { role, doc };
@@ -255,7 +256,6 @@ export async function saveDocumentContent(ctx: AccessContext, id: string, conten
   if (text.trim().length < 20) throw new ValidationError("El documento está vacío.");
   const doc = await db.serviceDocument.findUnique({ where: { id }, include: { versions: { orderBy: { version: "desc" }, take: 1 } } });
   if (!doc) throw new AccessDenied();
-  if (doc.status === "ENTREGADO") throw new ValidationError("Este documento ya fue entregado. Para cambiarlo, crea una nueva solicitud.");
   if (doc.versions[0]?.content === text) return doc.currentVersion;
   const version = doc.currentVersion + 1;
   await db.$transaction([
@@ -295,40 +295,84 @@ export async function askClient(ctx: AccessContext, requestId: string, text: str
   });
 }
 
+/** Formatos del documento firmado: PDF o Word (.docx). Se reconoce por el contenido, no por el nombre. */
+const SIGNED_TYPES = [
+  { mime: "application/pdf", ext: "pdf", label: "PDF" },
+  { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ext: "docx", label: "Word" },
+] as const;
+
+export function detectSignedType(data: Buffer) {
+  if (data.subarray(0, 5).toString("latin1") === "%PDF-") return SIGNED_TYPES[0];
+  // .docx es un ZIP cuyo índice nombra word/document.xml (los nombres van sin comprimir).
+  if (data.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])) && data.includes("word/document.xml")) return SIGNED_TYPES[1];
+  return null;
+}
+
+export const fileKindLabel = (mime: string | null) => (mime === SIGNED_TYPES[1].mime ? "Word" : "PDF");
+
+async function requireReviewer(ctx: AccessContext, id: string) {
+  const role = await requireTeam(ctx);
+  const doc = isUuid(id) ? await db.serviceDocument.findUnique({ where: { id } }) : null;
+  if (!doc) throw new AccessDenied();
+  if (doc.reviewerRole !== role) throw new ValidationError(`Este documento lo firma un ${doc.reviewerRole === "ABOGADO" ? "abogado" : "prevencionista"}.`);
+  return { role, doc };
+}
+
 /**
- * Aprobación profesional: solo quien tiene el rol que corresponde al documento, y solo si no
- * quedan datos por completar. Genera el PDF, guarda su huella y lo entrega al cliente.
+ * El profesional habilitado adjunta el documento final firmado por él (Word o PDF).
+ * Puede adjuntar las veces que quiera; el cliente recibe el último solo al «Entregar».
+ */
+export async function attachSignedFile(ctx: AccessContext, id: string, file: File | null) {
+  const { doc } = await requireReviewer(ctx, id);
+  if (!file || file.size === 0) throw new ValidationError("Elige el archivo firmado.");
+  if (file.size > MAX_FILE_BYTES) throw new ValidationError("El archivo pesa más de 4 MB. Guárdalo como PDF o reduce las imágenes.");
+  const data = Buffer.from(await file.arrayBuffer());
+  const type = detectSignedType(data);
+  if (!type) throw new ValidationError("Formato no aceptado. Adjunta un PDF o un Word (.docx).");
+  const storageKey = `servicio/${doc.organizationId}/${randomUUID()}.${type.ext}`;
+  await getStorage().put(storageKey, data, type.mime);
+  const last = await db.serviceDocumentFile.findFirst({ where: { documentId: id }, orderBy: { number: "desc" }, select: { number: true } });
+  const number = (last?.number ?? 0) + 1;
+  await db.serviceDocumentFile.create({
+    data: {
+      documentId: id,
+      number,
+      fileName: `${doc.code}-firmado-${number}.${type.ext}`,
+      mimeType: type.mime,
+      sizeBytes: data.length,
+      storageKey,
+      sha256: sha(data),
+      uploadedById: ctx.userId,
+    },
+  });
+  await audit({ action: "SERVICE_SIGNED_FILE_ATTACHED", actorUserId: ctx.userId, organizationId: doc.organizationId, entityType: "service_document", entityId: id, metadata: { number, sha256: sha(data), type: type.label } });
+  return number;
+}
+
+/**
+ * Entrega al cliente el último documento firmado adjunto. Solo el profesional del rol que corresponde.
+ * Si ya estaba entregado, el cliente pasa a descargar la versión nueva; las anteriores quedan en el historial.
  */
 export async function approveDocument(ctx: AccessContext, id: string, now = new Date()) {
-  const role = await requireTeam(ctx);
-  const doc = await db.serviceDocument.findUnique({
-    where: { id },
-    include: { versions: { orderBy: { version: "desc" }, take: 1 }, request: { include: { organization: { select: { legalName: true, rut: true } } } } },
-  });
-  if (!doc) throw new AccessDenied();
-  if (doc.status === "ENTREGADO") throw new ValidationError("Este documento ya fue aprobado y entregado.");
-  if (doc.reviewerRole !== role)
-    throw new ValidationError(`Este documento lo aprueba un ${doc.reviewerRole === "ABOGADO" ? "abogado" : "prevencionista"}.`);
-  const current = doc.versions[0];
-  if (current.content.includes(MISSING)) throw new ValidationError("Aún quedan partes marcadas «[COMPLETAR…]». Complétalas antes de aprobar.");
-  const approver = await db.user.findUniqueOrThrow({ where: { id: ctx.userId }, select: { name: true } });
-
-  const pdf = await renderPdf({
-    title: doc.title,
-    org: doc.request.organization,
-    content: current.content,
-    approver: `${approver.name} (${role === "ABOGADO" ? "Abogado" : "Prevencionista de riesgos"})`,
-    version: current.version,
-    contentSha: current.sha256,
-    date: now,
-  });
-  const storageKey = `servicio/${doc.organizationId}/${randomUUID()}.pdf`;
-  await getStorage().put(storageKey, pdf, "application/pdf");
+  const { role, doc } = await requireReviewer(ctx, id);
+  const file = await db.serviceDocumentFile.findFirst({ where: { documentId: id }, orderBy: { number: "desc" } });
+  if (!file) throw new ValidationError("Adjunta primero el documento firmado (Word o PDF).");
+  if (file.number === doc.deliveredFileNumber) throw new ValidationError("Ese archivo ya está entregado. Para cambiarlo, adjunta uno nuevo.");
   const updated = await db.serviceDocument.updateMany({
-    where: { id, status: { not: "ENTREGADO" }, currentVersion: current.version },
-    data: { status: "ENTREGADO", approvedById: ctx.userId, approvedVersion: current.version, approvedAt: now, storageKey, sha256: sha(pdf) },
+    where: { id, deliveredFileNumber: doc.deliveredFileNumber },
+    data: {
+      status: "ENTREGADO",
+      approvedById: ctx.userId,
+      approvedVersion: doc.currentVersion,
+      approvedAt: now,
+      storageKey: file.storageKey,
+      sha256: file.sha256,
+      fileName: file.fileName,
+      mimeType: file.mimeType,
+      deliveredFileNumber: file.number,
+    },
   });
-  if (updated.count !== 1) throw new ValidationError("El documento cambió mientras lo aprobabas. Revísalo de nuevo.");
+  if (updated.count !== 1) throw new ValidationError("El documento cambió mientras lo entregabas. Revísalo de nuevo.");
 
   const pending = await db.serviceDocument.count({ where: { requestId: doc.requestId, status: { not: "ENTREGADO" } } });
   if (pending === 0) await db.serviceRequest.update({ where: { id: doc.requestId }, data: { status: "ENTREGADA" } });
@@ -338,14 +382,15 @@ export async function approveDocument(ctx: AccessContext, id: string, now = new 
     organizationId: doc.organizationId,
     entityType: "service_document",
     entityId: id,
-    metadata: { version: current.version, role, contentSha256: current.sha256, pdfSha256: sha(pdf), template: doc.templateVersion },
+    metadata: { role, fileNumber: file.number, fileSha256: file.sha256, draftVersion: doc.currentVersion, template: doc.templateVersion },
   });
+  const first = doc.deliveredFileNumber === null;
   await notifyOrganization({
     organizationId: doc.organizationId,
     roles: ["ORG_ADMIN", "ENCARGADO_DOCUMENTAL", "EVALUADOR", "LECTOR"],
     kind: "SOLICITUD",
-    title: "Tu documento está listo",
-    body: `${doc.title}: aprobado por un profesional y disponible para descargar.`,
+    title: first ? "Tu documento está listo" : "Tu documento fue actualizado",
+    body: `${doc.title}: firmado por un profesional y disponible para descargar.`,
     href: "/documentos",
   });
 }
@@ -355,18 +400,41 @@ export async function readDelivered(ctx: AccessContext, id: string, ip: string |
   if (!isUuid(id)) return null;
   const doc = await db.serviceDocument.findUnique({ where: { id } });
   if (!doc || doc.status !== "ENTREGADO" || !doc.storageKey) return null;
-  const isClient = ctx.memberships.some((m) => m.organizationId === doc.organizationId);
-  if (!isClient && !(await professionalRoleOf(ctx.userId))) return null;
-  const data = await getStorage().get(doc.storageKey);
-  if (sha(data) !== doc.sha256) {
-    await audit({ action: "SERVICE_DOCUMENT_INTEGRITY_FAILED", actorUserId: ctx.userId, entityType: "service_document", entityId: id, ip });
-    throw new Error("El archivo almacenado no coincide con su huella de integridad.");
-  }
-  await audit({ action: "SERVICE_DOCUMENT_DOWNLOADED", actorUserId: ctx.userId, organizationId: doc.organizationId, entityType: "service_document", entityId: id, ip });
-  return { data, fileName: `${doc.code}-v${doc.approvedVersion}.pdf` };
+  return readStored(ctx, doc, doc.storageKey, doc.sha256!, ip, {
+    fileName: doc.fileName ?? `${doc.code}-v${doc.approvedVersion}.pdf`,
+    mimeType: doc.mimeType ?? "application/pdf",
+  });
 }
 
-// ---------- Borrador y PDF ----------
+/** El equipo descarga cualquier archivo firmado adjunto (también los no entregados), para revisarlo. */
+export async function readSignedFile(ctx: AccessContext, fileId: string, ip: string | null) {
+  await requireTeam(ctx);
+  if (!isUuid(fileId)) return null;
+  const f = await db.serviceDocumentFile.findUnique({ where: { id: fileId }, include: { document: true } });
+  if (!f) return null;
+  return readStored(ctx, f.document, f.storageKey, f.sha256, ip, f);
+}
+
+async function readStored(
+  ctx: AccessContext,
+  doc: { id: string; organizationId: string },
+  storageKey: string,
+  sha256: string,
+  ip: string | null,
+  meta: { fileName: string; mimeType: string },
+) {
+  const isClient = ctx.memberships.some((m) => m.organizationId === doc.organizationId);
+  if (!isClient && !(await professionalRoleOf(ctx.userId))) return null;
+  const data = await getStorage().get(storageKey);
+  if (sha(data) !== sha256) {
+    await audit({ action: "SERVICE_DOCUMENT_INTEGRITY_FAILED", actorUserId: ctx.userId, entityType: "service_document", entityId: doc.id, ip });
+    throw new Error("El archivo almacenado no coincide con su huella de integridad.");
+  }
+  await audit({ action: "SERVICE_DOCUMENT_DOWNLOADED", actorUserId: ctx.userId, organizationId: doc.organizationId, entityType: "service_document", entityId: doc.id, ip });
+  return { data, fileName: meta.fileName, mimeType: meta.mimeType };
+}
+
+// ---------- Borrador ----------
 
 type DraftInput = {
   org: {
@@ -451,66 +519,6 @@ export function buildDraft({ org, need, answers, item }: DraftInput) {
     ...(answers.trabajadores ? [`Trabajadores en la faena: ${answers.trabajadores}`] : []),
     ...(answers.tareasCriticas ? [`Tareas críticas declaradas: ${answers.tareasCriticas}`] : []),
   ].join("\n");
-}
-
-async function renderPdf(d: { title: string; org: { legalName: string; rut: string }; content: string; approver: string; version: number; contentSha: string; date: Date }) {
-  const pdf = await PDFDocument.create();
-  pdf.setTitle(d.title);
-  pdf.setCreator("Homologa Prevención");
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const [W, H, M, SIZE, LH] = [595, 842, 50, 10, 14];
-  let page = pdf.addPage([W, H]);
-  let y = H - M;
-  const line = (text: string, f = font, size = SIZE, color = rgb(0.06, 0.15, 0.27)) => {
-    if (y < M + 10) {
-      page = pdf.addPage([W, H]);
-      y = H - M;
-    }
-    page.drawText(text, { x: M, y, size, font: f, color });
-    y -= LH;
-  };
-  const wrap = (text: string, f = font, size = SIZE) => {
-    for (const para of winAnsi(text).split("\n")) {
-      // Títulos (todo en mayúsculas, p. ej. «1. OBJETIVO») en negrita; el resto del párrafo igual en todas sus líneas.
-      const pf = f === font && /^(\d+\.\s)?[A-Z\xC0-\xDE\s:,.()]{5,}$/.test(para.trim()) ? bold : f;
-      if (!para.trim()) {
-        y -= LH / 2;
-        continue;
-      }
-      let cur = "";
-      for (const word of para.split(/\s+/)) {
-        const next = cur ? `${cur} ${word}` : word;
-        if (f.widthOfTextAtSize(next, size) > W - 2 * M && cur) {
-          line(cur, pf, size);
-          cur = word;
-        } else cur = next;
-      }
-      if (cur) line(cur, pf, size);
-    }
-  };
-  wrap("Homologa Prevención", bold, 9);
-  y -= 6;
-  wrap(d.content);
-  y -= LH;
-  // La nota de aprobación no se corta entre páginas.
-  if (y < M + 10 + 2 * LH) {
-    page = pdf.addPage([W, H]);
-    y = H - M;
-  }
-  wrap(
-    `Aprobado por ${d.approver} el ${d.date.toLocaleDateString("es-CL", { timeZone: "America/Santiago" })}. ` +
-      `Versión ${d.version}. Huella del contenido (SHA-256): ${d.contentSha}. ` +
-      "La revisión profesional acredita el trabajo realizado y su alcance; no garantiza el resultado de una fiscalización.",
-    font,
-    8,
-  );
-  return Buffer.from(await pdf.save());
-}
-
-/** Las fuentes estándar de PDF solo admiten WinAnsi: se reemplaza lo que no cabe. */
-function winAnsi(s: string) {
-  return s.replace(/[‘’]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, "-").replace(/…/g, "...").replace(/[^\x0A\x20-\x7E\xA0-\xFF]/g, "?");
 }
 
 const sha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");

@@ -13,7 +13,7 @@ export async function GET(_req: Request, { params }: RouteContext<"/api/servicio
   if (!file) return new Response("No encontrado", { status: 404 });
   return new Response(new Uint8Array(file.data), {
     headers: {
-      "Content-Type": "application/pdf",
+      "Content-Type": file.mimeType,
       "Content-Disposition": `attachment; filename="${file.fileName.replace(/"/g, "")}"`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",

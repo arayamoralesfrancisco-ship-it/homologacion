@@ -22,6 +22,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
+    "docx": "^9.16.2",
     "exceljs": "^4.4.0",
     "lucide-react": "^1.89.0",
     "next": "16.5.0",

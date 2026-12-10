@@ -6,7 +6,7 @@ import { formatDate, orgTypeLabel } from "@/components/labels";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/cards";
 import { buttonClass } from "@/components/ui/button";
-import { listDelivered } from "@/server/service";
+import { fileKindLabel, listDelivered } from "@/server/service";
 
 export const metadata: Metadata = { title: "Documentos y expedientes · Homologa Prevención" };
 
@@ -96,11 +96,11 @@ export default async function DocumentosHubPage() {
                 <div className="flex-1">
                   <p className="text-lg font-bold text-marino">{d.title}</p>
                   <p className="text-sm text-slate-600">
-                    Aprobado por un profesional el {formatDate(d.approvedAt)} · versión {d.approvedVersion}
+                    Firmado por un profesional habilitado · entregado el {formatDate(d.approvedAt)} · {fileKindLabel(d.mimeType)}
                   </p>
                 </div>
                 <a href={`/api/servicio/${d.id}`} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-esmeralda px-5 text-lg font-bold text-marino">
-                  <Download className="size-6" aria-hidden /> Descargar
+                  <Download className="size-6" aria-hidden /> Descargar {fileKindLabel(d.mimeType)}
                 </a>
               </li>
             ))}

@@ -1032,13 +1032,19 @@ model ServiceDocument {
   approvedById         String?               @map("approved_by_id") @db.Uuid
   approvedVersion      Int?                  @map("approved_version")
   approvedAt           DateTime?             @map("approved_at")
+  /// Archivo entregado al cliente (el firmado por el profesional): ubicación, huella, nombre y tipo.
   storageKey           String?               @map("storage_key")
   sha256               String?
+  fileName             String?               @map("file_name")
+  mimeType             String?               @map("mime_type")
+  /// Número del archivo firmado entregado (service_document_files.number).
+  deliveredFileNumber  Int?                  @map("delivered_file_number")
   createdAt            DateTime              @default(now()) @map("created_at")
   updatedAt            DateTime              @updatedAt @map("updated_at")
 
   request  ServiceRequest           @relation(fields: [requestId], references: [id], onDelete: Restrict)
   versions ServiceDocumentVersion[]
+  files    ServiceDocumentFile[]
 
   @@unique([requestId, requirementVersionId])
   @@index([organizationId])
@@ -1060,6 +1066,25 @@ model ServiceDocumentVersion {
 
   @@unique([documentId, version])
   @@map("service_document_versions")
+}
+
+/// Documento firmado (Word o PDF) que adjunta el profesional habilitado. Solo se agregan; el historial queda.
+model ServiceDocumentFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  documentId   String   @map("document_id") @db.Uuid
+  number       Int
+  fileName     String   @map("file_name")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  storageKey   String   @map("storage_key")
+  sha256       String
+  uploadedById String   @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  document ServiceDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@unique([documentId, number])
+  @@map("service_document_files")
 }
 
 /// Conversación entre el equipo y el cliente dentro de una solicitud.

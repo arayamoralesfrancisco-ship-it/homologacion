@@ -6,11 +6,14 @@ import { importCatalog } from "@/server/catalog/import";
 import { ValidationError } from "@/server/workers";
 import { MAX_REGISTRATIONS_PER_IP_HOUR, registerAccount } from "@/server/registration";
 import { renderTemplate } from "@/server/templates";
+import { draftDocx } from "@/server/draft-docx";
 import {
   GENERABLE,
   MISSING,
   approveDocument,
   askClient,
+  attachSignedFile,
+  detectSignedType,
   clientReply,
   getRequestForClient,
   listDelivered,
@@ -105,28 +108,56 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     ).rejects.toThrow(AccessDenied);
   });
 
-  it("no se aprueba con partes por completar, ni con el rol equivocado; al aprobar se entrega con huella", async () => {
+  it("el profesional adjunta su documento firmado (Word o PDF) y el cliente descarga ese archivo, nunca el borrador", async () => {
     const id = await submit();
     const doc = await db.serviceDocument.findFirstOrThrow({ where: { requestId: id, reviewerRole: "PREVENCIONISTA" }, include: { versions: true } });
     const pc = await ctx(prevencionista.id);
-    await expect(approveDocument(pc, doc.id)).rejects.toThrow("COMPLETAR");
-    const done = doc.versions[0].content.replaceAll(MISSING, "Completado por el profesional [");
-    expect(await saveDocumentContent(pc, doc.id, done)).toBe(2);
-    await expect(approveDocument(await ctx(abogado.id), doc.id)).rejects.toThrow("prevencionista");
-    await approveDocument(pc, doc.id);
+    const pdf = new File([Buffer.from("%PDF-1.7 firmado por Paula, registro SEREMI 123")], "firmado.pdf");
+    const docx = new File([Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("....word/document.xml....")])], "firmado.docx");
 
+    // Sin archivo firmado no se entrega; el rol equivocado no adjunta; un archivo disfrazado se rechaza.
+    await expect(approveDocument(pc, doc.id)).rejects.toThrow("Adjunta primero");
+    await expect(attachSignedFile(await ctx(abogado.id), doc.id, pdf)).rejects.toThrow("prevencionista");
+    await expect(attachSignedFile(pc, doc.id, new File([Buffer.from("MZ ejecutable")], "x.pdf"))).rejects.toThrow("Formato no aceptado");
+    await expect(attachSignedFile(await ctx(s.users.adminX.id), doc.id, pdf)).rejects.toThrow(AccessDenied);
+
+    expect(await attachSignedFile(pc, doc.id, pdf)).toBe(1);
+    await approveDocument(pc, doc.id);
     const after = await db.serviceDocument.findUniqueOrThrow({ where: { id: doc.id } });
-    expect(after).toMatchObject({ status: "ENTREGADO", approvedById: prevencionista.id, approvedVersion: 2 });
-    // El cliente lo ve en su expediente y lo descarga; otra empresa no.
+    expect(after).toMatchObject({ status: "ENTREGADO", approvedById: prevencionista.id, deliveredFileNumber: 1, mimeType: "application/pdf" });
+    await expect(approveDocument(pc, doc.id)).rejects.toThrow("ya está entregado");
+
+    // El cliente lo ve en su expediente y descarga exactamente el archivo firmado; otra empresa no.
     const cx = await ctx(s.users.adminX.id);
     expect((await listDelivered(cx)).map((d) => d.id)).toEqual([doc.id]);
-    const file = await readDelivered(cx, doc.id, null);
-    expect(file!.data.subarray(0, 4).toString()).toBe("%PDF");
+    expect((await readDelivered(cx, doc.id, null))!.data.toString()).toContain("registro SEREMI 123");
     expect(await readDelivered(await ctx(s.users.adminY.id), doc.id, null)).toBeNull();
-    // Entregado: ya no se edita, y la versión anterior sigue intacta.
-    await expect(saveDocumentContent(pc, doc.id, done + " cambio")).rejects.toThrow(ValidationError);
-    expect(await db.serviceDocumentVersion.count({ where: { documentId: doc.id } })).toBe(2);
     expect(await db.notification.count({ where: { userId: s.users.adminX.id, title: "Tu documento está listo" } })).toBe(1);
+
+    // Versión nueva en Word: el cliente pasa a descargarla y recibe aviso; la anterior queda en el historial.
+    expect(await attachSignedFile(pc, doc.id, docx)).toBe(2);
+    expect((await readDelivered(cx, doc.id, null))!.mimeType).toBe("application/pdf"); // aún no se entrega
+    await approveDocument(pc, doc.id);
+    const file = (await readDelivered(cx, doc.id, null))!;
+    expect(file).toMatchObject({ mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileName: `${doc.code}-firmado-2.docx` });
+    expect(await db.notification.count({ where: { userId: s.users.adminX.id, title: "Tu documento fue actualizado" } })).toBe(1);
+    expect(await db.serviceDocumentFile.count({ where: { documentId: doc.id } })).toBe(2);
+    await expect(db.serviceDocumentFile.deleteMany({ where: { documentId: doc.id } })).rejects.toThrow();
+
+    // El borrador sigue siendo del equipo y se puede seguir corrigiendo.
+    expect(await saveDocumentContent(pc, doc.id, doc.versions[0].content + "\nNota")).toBe(2);
+  });
+
+  it("reconoce PDF y Word por su contenido, no por el nombre", () => {
+    expect(detectSignedType(Buffer.from("%PDF-1.4"))?.label).toBe("PDF");
+    expect(detectSignedType(Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("word/document.xml")]))?.label).toBe("Word");
+    expect(detectSignedType(Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("xl/workbook.xml")]))).toBeNull();
+    expect(detectSignedType(Buffer.from("hola"))).toBeNull();
+  });
+
+  it("el borrador en Word es un .docx válido con lo pendiente resaltado", async () => {
+    const out = await draftDocx("Reglamento", "TÍTULO I\nArtículo 1. Horario: [COMPLETAR: horario] y más.");
+    expect(detectSignedType(out)?.label).toBe("Word");
   });
 
   it("el historial de versiones no se puede modificar", async () => {

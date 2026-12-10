@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
 import { ValidationError } from "@/server/workers";
-import { approveDocument, askClient, saveDocumentContent } from "@/server/service";
+import { approveDocument, askClient, attachSignedFile, saveDocumentContent } from "@/server/service";
 import type { FormState } from "@/components/action-form";
 
 async function guarded(fn: () => Promise<string>): Promise<FormState> {
@@ -28,8 +28,14 @@ export async function approveAction(_: FormState, fd: FormData) {
   const { ctx } = await requireAccess();
   return guarded(async () => {
     await approveDocument(ctx, String(fd.get("id")));
-    return "Aprobado y entregado. El cliente ya fue avisado.";
+    return "Entregado. El cliente ya fue avisado y puede descargarlo.";
   });
+}
+
+export async function attachSignedAction(_: FormState, fd: FormData) {
+  const { ctx } = await requireAccess();
+  const file = fd.get("file");
+  return guarded(async () => `Documento firmado adjunto (archivo ${await attachSignedFile(ctx, String(fd.get("id")), file instanceof File ? file : null)}). Revísalo y entrégalo.`);
 }
 
 export async function askClientAction(_: FormState, fd: FormData) {
