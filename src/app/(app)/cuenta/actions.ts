@@ -6,7 +6,7 @@ import { changePassword } from "@/server/admin";
 import { saveProfessionalProfile } from "@/server/professional";
 import { AccessDenied } from "@/server/access";
 import { revalidatePath } from "next/cache";
-import { ValidationError } from "@/server/workers";
+import { ValidationError } from "@/server/company";
 import { SESSION_COOKIE, hashToken } from "@/server/auth/session";
 import type { FormState } from "@/components/action-form";
 

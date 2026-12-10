@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
-import { ValidationError } from "@/server/workers";
+import { ValidationError } from "@/server/company";
 import {
   changeRole,
   createOrganization,

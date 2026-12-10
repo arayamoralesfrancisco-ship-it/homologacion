@@ -2,7 +2,7 @@ import { Building2 } from "lucide-react";
 import { EmptyState } from "@/components/ui/cards";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireAccess } from "@/server/auth/current";
-import { getCompanyProfile } from "@/server/workers";
+import { getCompanyProfile } from "@/server/company";
 import { listMyOrganizations } from "@/server/access";
 import { orgTypeLabel, roleLabel } from "@/components/labels";
 import { ProfileForm } from "./profile-form";

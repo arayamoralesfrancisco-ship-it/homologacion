@@ -4,10 +4,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { db } from "./db";
 import { audit } from "./audit";
 import { AccessDenied, type AccessContext } from "./access";
-import { ValidationError, ensureCompanyBook, getChecklist, saveCompanyProfile, type CompanyProfileInput } from "./workers";
+import { ValidationError, ensureCompanyBook, getChecklist, saveCompanyProfile, type CompanyProfileInput } from "./company";
 import { notifyOrganization, notifyTeam } from "./notifications";
-import { getStorage } from "./storage";
-import { MAX_FILE_BYTES } from "./evidence";
+import { MAX_FILE_BYTES, getStorage } from "./storage";
 import type { ProfessionalRole } from "@/generated/prisma/client";
 
 /**

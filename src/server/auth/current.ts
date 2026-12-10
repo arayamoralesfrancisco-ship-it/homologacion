@@ -18,7 +18,3 @@ export const requireAccess = cache(async () => {
   const ctx = await getAccessContext(user.id);
   return { user, ctx };
 });
-
-export function isAdmin(user: { isPlatformAdmin: boolean }, ctx: { memberships: { role: string }[] }) {
-  return user.isPlatformAdmin || ctx.memberships.some((m) => m.role === "ORG_ADMIN");
-}

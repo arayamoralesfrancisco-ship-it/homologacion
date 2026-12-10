@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { Logo } from "./logo";
 
 const POINTS = [
-  "Nos cuentas tu necesidad en palabras simples.",
-  "Nuestro equipo revisa tus antecedentes.",
-  "Un profesional elabora y valida tus documentos.",
+  "Respondes unas preguntas simples.",
+  "Nosotros creamos todos tus documentos.",
+  "Tu prevencionista los firma y los descargas aquí.",
 ];
 
 /** Pantallas de acceso: marca a la izquierda (escritorio), formulario a la derecha. */

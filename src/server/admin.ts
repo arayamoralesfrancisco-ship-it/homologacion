@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { audit } from "./audit";
 import { AccessDenied, type AccessContext } from "./access";
-import { ValidationError } from "./workers";
+import { ValidationError } from "./company";
 import { newToken, sha256 } from "./crypto";
 import { hashPassword, passwordProblem, verifyPassword } from "./auth/password";
 import { normalizeEmail } from "./auth/login";

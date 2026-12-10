@@ -1,7 +1,6 @@
 import "server-only";
 import { db } from "./db";
 import { AccessDenied, type AccessContext } from "./access";
-import { startOfToday } from "@/lib/dates";
 import type { MemberRole } from "@/generated/prisma/client";
 import { sendPush } from "./push";
 
@@ -11,20 +10,12 @@ import { sendPush } from "./push";
  */
 
 export const NOTIFICATION_KINDS = {
-  DOCUMENTO_POR_REVISAR: "Documentos cargados que debes revisar",
-  DOCUMENTO_OBSERVADO: "Documentos con observaciones o rechazados",
-  DOCUMENTO_APROBADO: "Documentos aprobados",
-  HABILITACION: "Decisiones de habilitación y homologación",
-  DOCUMENTO_POR_VENCER: "Documentos vencidos o por vencer",
-  VINCULO: "Invitaciones y vínculos entre empresas",
   SOLICITUD: "Tus solicitudes y documentos de Homologa Prevención",
   EQUIPO: "Trabajo del equipo: propuestas de documentos, clientes nuevos y respuestas",
   CUENTA: "Personas que olvidaron su contraseña",
 } as const;
 
 export type NotificationKind = keyof typeof NOTIFICATION_KINDS;
-
-export const EXPIRY_WINDOW_DAYS = 30;
 
 type NewNotification = {
   organizationId: string;
@@ -82,12 +73,15 @@ export async function notifyTeam(n: Omit<NewNotification, "roles">, role?: "PREV
   return notifyUsers(team.map((u) => u.id), n);
 }
 
+// Los avisos de funciones que ya no existen (documentos subidos por clientes, vínculos, vencimientos) no se muestran.
+const CURRENT = { kind: { in: Object.keys(NOTIFICATION_KINDS) } };
+
 export function listNotifications(ctx: AccessContext, limit = 50) {
-  return db.notification.findMany({ where: { userId: ctx.userId }, orderBy: { createdAt: "desc" }, take: limit });
+  return db.notification.findMany({ where: { userId: ctx.userId, ...CURRENT }, orderBy: { createdAt: "desc" }, take: limit });
 }
 
 export function unreadCount(userId: string) {
-  return db.notification.count({ where: { userId, readAt: null } });
+  return db.notification.count({ where: { userId, readAt: null, ...CURRENT } });
 }
 
 export async function markRead(ctx: AccessContext, id: string | "ALL") {
@@ -111,53 +105,3 @@ export async function setPreference(ctx: AccessContext, kind: string, enabled: b
     update: { enabled },
   });
 }
-
-// ---------- Vencimientos (tarea diaria) ----------
-
-const WRITERS: MemberRole[] = ["ORG_ADMIN", "ENCARGADO_DOCUMENTAL"];
-const REVIEWERS: MemberRole[] = ["ORG_ADMIN", "EVALUADOR"];
-
-/**
- * Busca documentos vigentes vencidos o que vencen dentro de 30 días y avisa:
- * a la empresa dueña y, si es de un trabajador, a la mandante del contrato.
- * Se puede ejecutar varias veces al día: no repite avisos.
- */
-export async function runExpiryAlerts(now = new Date()) {
-  const today = startOfToday(now);
-  const limit = new Date(today.getTime() + EXPIRY_WINDOW_DAYS * 86400000);
-  const versions = await db.evidenceVersion.findMany({
-    where: { status: "VIGENTE", expiresAt: { not: null, lte: limit } },
-    include: {
-      document: {
-        include: {
-          checklistItem: {
-            include: {
-              requirementVersion: { select: { originalText: true, explanatoryText: true } },
-              checklist: { include: { assignment: { include: { worker: true, contract: true } } } },
-            },
-          },
-        },
-      },
-    },
-  });
-  let sent = 0;
-  for (const v of versions) {
-    const expired = v.expiresAt! < today;
-    const item = v.document.checklistItem;
-    const cl = item.checklist;
-    const name = item.requirementVersion.explanatoryText ?? item.requirementVersion.originalText;
-    const who = cl.assignment ? ` · ${cl.assignment.worker.firstName} ${cl.assignment.worker.lastName}` : "";
-    const when = new Intl.DateTimeFormat("es-CL", { timeZone: "UTC" }).format(v.expiresAt!);
-    const title = expired ? `Documento vencido${who}` : `Documento por vencer${who}`;
-    const body = `${name} — ${expired ? "venció" : "vence"} el ${when}.`;
-    const href = cl.assignment ? `/asignaciones/${cl.assignmentId}` : `/mi-empresa/documentos?org=${cl.organizationId}`;
-    const dedupKey = `vence:${v.id}:${expired ? "vencido" : "pronto"}`;
-    sent += await notifyOrganization({ organizationId: cl.organizationId, roles: WRITERS, kind: "DOCUMENTO_POR_VENCER", title, body, href, dedupKey });
-    if (cl.assignment) {
-      sent += await notifyOrganization({ organizationId: cl.assignment.contract.mandanteId, roles: REVIEWERS, kind: "DOCUMENTO_POR_VENCER", title, body, href, dedupKey });
-    }
-  }
-  return { checked: versions.length, sent };
-}
-
-export const ROLES = { WRITERS, REVIEWERS };

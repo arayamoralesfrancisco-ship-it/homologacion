@@ -1,9 +1,8 @@
 import "server-only";
 import { db } from "../db";
-import { audit } from "../audit";
 import { AccessDenied, type AccessContext, getContract } from "../access";
 import { requirePlatformAdmin } from "../admin";
-import { ValidationError } from "../workers";
+import { ValidationError } from "../company";
 import { evaluateRule, type Evaluation, type Facts, type Parameter, type Rule } from "./engine";
 import type { RequirementLevel } from "@/generated/prisma/client";
 
@@ -214,99 +213,6 @@ export async function evaluateChecklist(
   const totals = { APLICA: 0, NO_APLICA: 0, REVISION: 0 };
   for (const i of items) totals[i.outcome]++;
   return { templateCode, templateVersionId: tv.id, templateVersion: tv.version, evaluatedAt: new Date(), items, totals };
-}
-
-export type NewMandanteRequirement = {
-  mandanteId: string;
-  code: string;
-  level: "EMPRESA" | "TRABAJADOR" | "ASIGNACION";
-  text: string;
-  expectedEvidence?: string;
-  reference?: string;
-  contractId?: string;
-  siteId?: string;
-};
-
-/** Un administrador o evaluador de la mandante agrega un requisito propio (no toca el catálogo maestro). */
-export async function createMandanteRequirement(ctx: AccessContext, input: NewMandanteRequirement) {
-  editableMandante(ctx, input.mandanteId);
-  if (/^(CI|DL)-/i.test(input.code)) throw new AccessDenied("Los códigos CI- y DL- están reservados al catálogo maestro");
-
-  const req = await db.requirement.create({
-    data: {
-      code: input.code,
-      level: input.level,
-      types: ["CONTRACTUAL"],
-      category: "Requisito de la mandante",
-      ownerOrganizationId: input.mandanteId,
-      scopeContractId: input.contractId ?? null,
-      scopeSiteId: input.siteId ?? null,
-      versions: {
-        create: {
-          version: 1,
-          status: "APROBADA",
-          originalText: input.text,
-          expectedEvidence: input.expectedEvidence ?? null,
-          legalReference: input.reference ?? null,
-          rule: { tipo: "siempre" },
-          ruleExplanation: "Exigencia propia de la mandante en su ámbito.",
-          createdByUserId: ctx.userId,
-        },
-      },
-    },
-    select: { id: true },
-  });
-  await audit({ action: "MANDANTE_REQUIREMENT_CREATED", actorUserId: ctx.userId, organizationId: input.mandanteId, entityType: "requirement", entityId: req.id });
-  return req;
-}
-
-function editableMandante(ctx: AccessContext, mandanteId: string) {
-  const m = ctx.memberships.find((x) => x.organizationId === mandanteId);
-  if (!m || m.kind !== "MANDANTE" || !["ORG_ADMIN", "EVALUADOR"].includes(m.role)) throw new AccessDenied();
-}
-
-/** Requisitos propios vigentes de las mandantes donde la persona puede editarlos, con sus contratos y faenas para el formulario. */
-export async function listMandanteRequirements(ctx: AccessContext) {
-  const ids = ctx.memberships.filter((m) => m.kind === "MANDANTE" && ["ORG_ADMIN", "EVALUADOR"].includes(m.role)).map((m) => m.organizationId);
-  if (!ids.length) return [];
-  const [reqs, contracts, sites] = await Promise.all([
-    db.requirement.findMany({
-      where: { ownerOrganizationId: { in: ids }, versions: { some: { status: "APROBADA", validTo: null } } },
-      select: {
-        ...requirementSelect,
-        contract: { select: { code: true, title: true } },
-        site: { select: { name: true } },
-        versions: { where: { status: "APROBADA", validTo: null }, orderBy: { version: "desc" }, take: 1, select: versionSelect },
-      },
-      orderBy: { code: "asc" },
-    }),
-    db.contract.findMany({ where: { mandanteId: { in: ids } }, select: { id: true, mandanteId: true, code: true, title: true }, orderBy: { code: "asc" } }),
-    db.site.findMany({ where: { mandanteId: { in: ids } }, select: { id: true, mandanteId: true, name: true }, orderBy: { name: "asc" } }),
-  ]);
-  return ctx.memberships
-    .filter((m) => ids.includes(m.organizationId))
-    .map((m) => ({
-      mandanteId: m.organizationId,
-      legalName: m.legalName,
-      contracts: contracts.filter((c) => c.mandanteId === m.organizationId),
-      sites: sites.filter((s) => s.mandanteId === m.organizationId),
-      requirements: reqs.filter((r) => r.ownerOrganizationId === m.organizationId).map(({ versions, ...r }) => ({ ...r, current: versions[0] })),
-    }));
-}
-
-/** Retira un requisito propio: deja de pedirse en checklists nuevos o recalculados. La versión queda guardada como historial. */
-export async function retireMandanteRequirement(ctx: AccessContext, requirementId: string) {
-  const req = await db.requirement.findUnique({ where: { id: requirementId }, select: { ownerOrganizationId: true } });
-  if (!req?.ownerOrganizationId) throw new AccessDenied();
-  editableMandante(ctx, req.ownerOrganizationId);
-  const { count } = await db.requirementVersion.updateMany({
-    where: { requirementId, status: "APROBADA", validTo: null },
-    data: { status: "RETIRADA", validTo: new Date() },
-  });
-  if (count) {
-    await audit({ action: "MANDANTE_REQUIREMENT_RETIRED", actorUserId: ctx.userId, organizationId: req.ownerOrganizationId, entityType: "requirement", entityId: requirementId });
-  }
-  return count > 0;
 }
 
 // ---------- Cambios normativos: borradores del catálogo maestro ----------

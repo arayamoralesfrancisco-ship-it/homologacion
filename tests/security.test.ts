@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { AccessDenied, getAccessContext } from "@/server/access";
-import { ValidationError } from "@/server/workers";
+import { ValidationError } from "@/server/company";
 import { passwordProblem } from "@/server/auth/password";
 import { login } from "@/server/auth/login";
 import { createSession, validateSession } from "@/server/auth/session";

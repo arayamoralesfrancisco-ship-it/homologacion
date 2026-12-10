@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
-import { ValidationError } from "@/server/workers";
+import { ValidationError } from "@/server/company";
 import { approveDocument, askClient, attachSignedFile, saveDocumentContent } from "@/server/service";
 import type { FormState } from "@/components/action-form";
 

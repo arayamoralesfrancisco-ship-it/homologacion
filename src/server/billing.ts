@@ -3,7 +3,7 @@ import { createHmac, randomUUID, timingSafeEqual, createHash } from "node:crypto
 import { db } from "./db";
 import { audit } from "./audit";
 import { AccessDenied, type AccessContext } from "./access";
-import { ValidationError } from "./workers";
+import { ValidationError } from "./company";
 import type { OrganizationKind, Prisma } from "@/generated/prisma/client";
 
 /**
@@ -18,9 +18,9 @@ import type { OrganizationKind, Prisma } from "@/generated/prisma/client";
 export const PROVIDER = "DEMO";
 
 export const PLANS = {
-  CONTRATISTA_BASICO: { name: "Contratista Básico", audience: "CONTRATISTA", priceClp: 29990, months: 1, description: "Gestión documental de la empresa y hasta 25 trabajadores." },
-  CONTRATISTA_PRO: { name: "Contratista Pro", audience: "CONTRATISTA", priceClp: 59990, months: 1, description: "Trabajadores ilimitados e informes." },
-  MANDANTE_GESTION: { name: "Mandante Gestión", audience: "MANDANTE", priceClp: 149990, months: 1, description: "Revisión, homologación y supervisión de contratistas." },
+  CONTRATISTA_BASICO: { name: "Contratista Básico", audience: "CONTRATISTA", priceClp: 29990, months: 1, description: "Los documentos de prevención que tu empresa necesita, creados y firmados por tu prevencionista." },
+  CONTRATISTA_PRO: { name: "Contratista Pro", audience: "CONTRATISTA", priceClp: 59990, months: 1, description: "Más documentos y solicitudes al mes, con atención prioritaria." },
+  MANDANTE_GESTION: { name: "Mandante Gestión", audience: "MANDANTE", priceClp: 149990, months: 1, description: "Los documentos de prevención de la empresa mandante, creados y firmados por tu prevencionista." },
 } as const satisfies Record<string, { name: string; audience: OrganizationKind; priceClp: number; months: number; description: string }>;
 
 export type PlanCode = keyof typeof PLANS;
@@ -69,12 +69,7 @@ export async function getBillingView(ctx: AccessContext) {
     },
     orderBy: { createdAt: "desc" },
   });
-  // Contratistas vinculadas por las que una mandante puede pagar.
-  const sponsorable = await db.contractorRelationship.findMany({
-    where: { mandanteId: { in: ids }, status: "ACTIVA" },
-    select: { mandanteId: true, contratista: { select: { id: true, legalName: true } } },
-  });
-  return { adminOrgs, subscriptions, sponsorable };
+  return { adminOrgs, subscriptions };
 }
 
 // ---------- Contratar ----------

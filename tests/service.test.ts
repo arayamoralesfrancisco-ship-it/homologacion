@@ -4,8 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { AccessDenied, getAccessContext } from "@/server/access";
 import { importCatalog } from "@/server/catalog/import";
-import { ValidationError, ensureCompanyBook } from "@/server/workers";
-import { uploadEvidence } from "@/server/evidence";
+import { ValidationError } from "@/server/company";
 import { MAX_REGISTRATIONS_PER_IP_HOUR, registerAccount } from "@/server/registration";
 import { renderTemplate } from "@/server/templates";
 import { draftDocx } from "@/server/draft-docx";
@@ -110,16 +109,6 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     const second = await submit();
     expect(await db.serviceDocument.count({ where: { requestId: second } })).toBe(0);
     expect(await db.serviceDocument.count({ where: { organizationId: s.orgs.contratistaX.id } })).toBe(n);
-  });
-
-  it("crea todos los documentos aunque el cliente ya haya subido uno propio", async () => {
-    const cx = await ctx(s.users.adminX.id);
-    const item = await db.checklistItem.findFirstOrThrow({
-      where: { checklist: { id: await ensureCompanyBook(cx, s.orgs.contratistaX.id) }, requirementVersion: { requirement: { code: "DL-04" } } },
-    });
-    await uploadEvidence(cx, { itemId: item.id, file: new File([Buffer.from("%PDF-1.7 politica propia")], "politica.pdf") });
-    const id = await submit();
-    expect(await db.serviceDocument.count({ where: { requestId: id, code: "DL-04" } })).toBe(1);
   });
 
   it("limita las solicitudes diarias de una empresa", async () => {

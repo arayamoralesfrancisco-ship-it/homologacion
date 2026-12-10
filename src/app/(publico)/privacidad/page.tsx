@@ -34,8 +34,8 @@ export default function PrivacidadPage() {
       </p>
       <h2 className="text-lg font-semibold text-slate-900">Quién los ve</h2>
       <p>
-        Cada empresa ve solo su información. Una mandante ve los documentos de
-        sus contratistas solo dentro de un vínculo activo. Los documentos se
+        Cada empresa ve solo su información, y nuestro equipo la que necesita
+        para preparar sus documentos. Los documentos se
         guardan en un almacenamiento privado, sin enlaces públicos; cada
         descarga pasa por un control de permisos y queda registrada.
       </p>

@@ -4,6 +4,9 @@ import path from "node:path";
 import { get, put } from "@vercel/blob";
 import { db } from "../db";
 
+/** Tamaño máximo de un archivo subido por el equipo (límite de Vercel para el cuerpo de una petición). */
+export const MAX_FILE_BYTES = 4 * 1024 * 1024;
+
 /**
  * Almacenamiento PRIVADO de documentos.
  * - Desarrollo: carpeta local (.storage/), fuera de /public.

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { acceptInvitation, redeemPasswordReset } from "@/server/admin";
-import { ValidationError } from "@/server/workers";
+import { ValidationError } from "@/server/company";
 import type { FormState } from "@/components/action-form";
 
 export async function acceptInvitationAction(_: FormState, fd: FormData): Promise<FormState> {

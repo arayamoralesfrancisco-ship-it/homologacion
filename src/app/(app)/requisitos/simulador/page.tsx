@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { requireAccess } from "@/server/auth/current";
+import { professionalRoleOf } from "@/server/service";
 import { evaluateChecklist } from "@/server/catalog/service";
 import type { Facts } from "@/server/catalog/engine";
 import { OutcomeBadge } from "@/components/outcome";
@@ -79,7 +81,8 @@ export default async function SimuladorPage({
   searchParams,
 }: PageProps<"/requisitos/simulador">) {
   const sp = (await searchParams) as SP;
-  const { ctx } = await requireAccess();
+  const { ctx, user } = await requireAccess();
+  if (!user.isPlatformAdmin && !(await professionalRoleOf(user.id))) notFound();
   const plantilla =
     one(sp, "plantilla") === "LIBRO_DOCUMENTOS_LEGALES"
       ? "LIBRO_DOCUMENTOS_LEGALES"

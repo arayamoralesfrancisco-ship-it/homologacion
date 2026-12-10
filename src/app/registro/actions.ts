@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { CLIENT_TYPES, registerAccount, type ClientType } from "@/server/registration";
 import { createSession } from "@/server/auth/session";
 import { setSessionCookie } from "@/server/auth/session-cookie";
-import { ValidationError } from "@/server/workers";
+import { ValidationError } from "@/server/company";
 import type { FormState } from "@/components/action-form";
 
 export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {

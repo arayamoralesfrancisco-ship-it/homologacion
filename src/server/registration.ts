@@ -3,7 +3,7 @@ import { db } from "./db";
 import { audit } from "./audit";
 import { hashPassword, passwordProblem } from "./auth/password";
 import { normalizeEmail } from "./auth/login";
-import { ValidationError } from "./workers";
+import { ValidationError } from "./company";
 import { normalizeRut } from "@/lib/rut";
 import { notifyTeam } from "./notifications";
 

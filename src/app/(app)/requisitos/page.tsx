@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { requireAccess } from "@/server/auth/current";
+import { professionalRoleOf } from "@/server/service";
 import {
   listCatalogSources,
   listMasterCatalog,
@@ -15,7 +17,8 @@ const levelLabel = {
 } as const;
 
 export default async function RequisitosPage() {
-  await requireAccess();
+  const { user } = await requireAccess();
+  if (!user.isPlatformAdmin && !(await professionalRoleOf(user.id))) notFound();
   const [catalog, { sources, notes, lastImport }] = await Promise.all([listMasterCatalog(), listCatalogSources()]);
   const groups = [
     {

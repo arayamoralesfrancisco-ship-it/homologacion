@@ -3,9 +3,8 @@ import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { audit } from "./audit";
 import { AccessDenied, type AccessContext } from "./access";
-import { ValidationError } from "./workers";
-import { getStorage } from "./storage";
-import { MAX_FILE_BYTES } from "./evidence";
+import { ValidationError } from "./company";
+import { MAX_FILE_BYTES, getStorage } from "./storage";
 
 /**
  * Perfil público del prevencionista: nombre, registro SEREMI y foto.

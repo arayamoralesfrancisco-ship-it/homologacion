@@ -84,9 +84,6 @@ export default async function SuscripcionPage({
         const plans = (Object.keys(PLANS) as PlanCode[]).filter(
           (p) => PLANS[p].audience === kinds[org.organizationId],
         );
-        const sponsor = view.sponsorable.filter(
-          (r) => r.mandanteId === org.organizationId,
-        );
         return (
           <section
             key={org.organizationId}
@@ -196,48 +193,6 @@ export default async function SuscripcionPage({
                 </ActionForm>
               )}
 
-            {sponsor.length > 0 && (
-              <ActionForm
-                action={checkoutAction}
-                submitLabel="Ir a pagar (demo)"
-                className="space-y-3 rounded-xl bg-slate-50 p-4"
-              >
-                <h3 className="font-medium">
-                  Pagar el servicio de una contratista
-                </h3>
-                <p className="text-sm text-slate-500">
-                  Tu empresa paga y la contratista recibe el servicio. Si ya
-                  tiene una suscripción, no se cobra dos veces.
-                </p>
-                <input
-                  type="hidden"
-                  name="payerOrgId"
-                  value={org.organizationId}
-                />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Contratista">
-                    <Select name="subscriberOrgId">
-                      {sponsor.map((r) => (
-                        <option key={r.contratista.id} value={r.contratista.id}>
-                          {r.contratista.legalName}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field label="Plan">
-                    <Select name="planCode">
-                      {(Object.keys(PLANS) as PlanCode[])
-                        .filter((p) => PLANS[p].audience === "CONTRATISTA")
-                        .map((p) => (
-                          <option key={p} value={p}>
-                            {PLANS[p].name} · {clp(PLANS[p].priceClp)} al mes
-                          </option>
-                        ))}
-                    </Select>
-                  </Field>
-                </div>
-              </ActionForm>
-            )}
           </section>
         );
       })}

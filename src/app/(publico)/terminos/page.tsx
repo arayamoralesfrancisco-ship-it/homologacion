@@ -14,17 +14,19 @@ export default function TerminosPage() {
         1. Qué es el servicio
       </h2>
       <p>
-        Una plataforma para que empresas mandantes y contratistas gestionen
-        documentos, revisiones, homologación de empresas y habilitación de
-        trabajadores. Cada empresa ve solo su propia información y la que otra
-        empresa le comparte por un vínculo.
+        Un servicio de prevención de riesgos para empresas mandantes,
+        contratistas y subcontratistas. La empresa responde unas preguntas
+        sobre lo que necesita y nuestro equipo crea los documentos de
+        prevención que le exige la normativa chilena. La empresa solo responde
+        y descarga: no sube ni entrega documentos. Cada empresa ve solo su
+        propia información.
       </p>
       <h2 className="text-lg font-semibold text-slate-900">2. Quién decide</h2>
       <p>
-        Las aprobaciones, observaciones, homologaciones y habilitaciones las
-        decide siempre una persona de la empresa mandante. La plataforma no
-        aprueba sola. Las sugerencias automáticas, si se activan, son solo
-        apoyo.
+        Cada documento lo revisa y firma un prevencionista habilitado por la
+        SEREMI de Salud antes de entregarlo. La plataforma no entrega nada
+        sin esa revisión. Los borradores automáticos, si se usan, son solo
+        una ayuda interna para el prevencionista.
       </p>
       <h2 className="text-lg font-semibold text-slate-900">
         3. Información legal de referencia
@@ -43,8 +45,7 @@ export default function TerminosPage() {
       <h2 className="text-lg font-semibold text-slate-900">5. Pagos</h2>
       <p>
         Hoy los pagos están en <strong>modo demostración</strong>: no se cobra
-        nada. Precios y condiciones en la página de precios. El estado de pago
-        no altera el cumplimiento documental.
+        nada. Precios y condiciones en la página de precios.
       </p>
       <h2 className="text-lg font-semibold text-slate-900">
         6. Certificaciones

@@ -115,15 +115,16 @@ function NavGroups({ flags, onNavigate }: { flags: NavFlags; onNavigate?: () => 
 }
 
 const LEGAL_LINKS = [
-  { href: "/requisitos", label: "Catálogo de requisitos" },
   { href: "/terminos", label: "Términos" },
   { href: "/privacidad", label: "Privacidad" },
 ];
 
-function LegalLinks() {
+function LegalLinks({ flags }: { flags: NavFlags }) {
+  // El catálogo de requisitos es una herramienta interna del equipo.
+  const links = flags.isTeam || flags.isPlatformAdmin ? [{ href: "/requisitos", label: "Catálogo de requisitos" }, ...LEGAL_LINKS] : LEGAL_LINKS;
   return (
     <p className="flex flex-wrap gap-x-3 gap-y-1 px-3 text-xs text-slate-400">
-      {LEGAL_LINKS.map((l) => (
+      {links.map((l) => (
         <Link key={l.href} href={l.href} className="hover:text-white hover:underline">
           {l.label}
         </Link>
@@ -145,7 +146,7 @@ export function SideNav({ flags }: { flags: NavFlags }) {
         <NavGroups flags={flags} />
       </nav>
       <div className="border-t border-white/10 py-4">
-        <LegalLinks />
+        <LegalLinks flags={flags} />
       </div>
     </aside>
   );
@@ -227,7 +228,7 @@ export function MobileNav({ flags }: { flags: NavFlags }) {
                 <LogOut className="size-5" aria-hidden /> Salir
               </button>
             </form>
-            <LegalLinks />
+            <LegalLinks flags={flags} />
           </div>
         </div>
       )}

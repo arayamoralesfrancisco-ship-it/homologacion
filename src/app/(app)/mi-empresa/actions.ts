@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
-import { saveCompanyProfile } from "@/server/workers";
+import { saveCompanyProfile } from "@/server/company";
 import { parseTri } from "@/components/fields";
 import { parseMutual } from "@/lib/mutual";
 import type { FormState } from "@/components/action-form";

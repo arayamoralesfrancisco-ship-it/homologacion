@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { getAccessContext, AccessDenied } from "@/server/access";
 import { importCatalog, ImportError, parseWorkbook } from "@/server/catalog/import";
-import { createMandanteRequirement, decideCatalogDraft, evaluateChecklist, listCatalogDrafts, listMandanteRequirements, listMasterCatalog, retireMandanteRequirement } from "@/server/catalog/service";
+import { decideCatalogDraft, evaluateChecklist, listCatalogDrafts, listMasterCatalog } from "@/server/catalog/service";
 import { buildScenario } from "./fixtures";
 
 const XLSX = "docs/insumos/Checklist_legal_ingreso_trabajador_y_documentos_legales.xlsx";
@@ -191,64 +191,9 @@ describe("Evaluación de checklists", () => {
   });
 });
 
-describe("Requisitos propios de una mandante", () => {
-  it("se aplican solo en los contratos de esa mandante", async () => {
-    await createMandanteRequirement(await getAccessContext(s.users.adminA.id), {
-      mandanteId: s.orgs.mandanteA.id, code: "A-ALC-01", level: "ASIGNACION", text: "Test de alcohol y drogas al ingreso a faena",
-    });
-    const ctxX = await getAccessContext(s.users.adminX.id);
-    const enA = await evaluateChecklist(ctxX, "CHECKLIST_INGRESO", {}, { contractId: s.contracts.contractAX.id });
-    const enB = await evaluateChecklist(ctxX, "CHECKLIST_INGRESO", {}, { contractId: s.contracts.contractBX.id });
-    const sinContrato = await evaluateChecklist(ctxX, "CHECKLIST_INGRESO", {});
-    expect(enA.items.some((i) => i.code === "A-ALC-01" && i.origin === "MANDANTE")).toBe(true);
-    expect(enB.items.some((i) => i.code === "A-ALC-01")).toBe(false);
-    expect(sinContrato.items.some((i) => i.code === "A-ALC-01")).toBe(false);
-    expect(await db.requirement.count({ where: { ownerOrganizationId: null, code: "A-ALC-01" } })).toBe(0);
-  });
-
-  it("se listan solo para la propia mandante y al retirarlo deja de pedirse", async () => {
-    const ctxA = await getAccessContext(s.users.adminA.id);
-    const req = await createMandanteRequirement(ctxA, { mandanteId: s.orgs.mandanteA.id, code: "A-RET", level: "ASIGNACION", text: "Requisito a retirar" });
-    expect((await listMandanteRequirements(ctxA))[0].requirements.map((r) => r.code)).toContain("A-RET");
-    expect(await listMandanteRequirements(await getAccessContext(s.users.adminX.id))).toEqual([]);
-    await expect(retireMandanteRequirement(await getAccessContext(s.users.adminX.id), req.id)).rejects.toBeInstanceOf(AccessDenied);
-    expect(await retireMandanteRequirement(ctxA, req.id)).toBe(true);
-    expect((await listMandanteRequirements(ctxA))[0].requirements.map((r) => r.code)).not.toContain("A-RET");
-    const ev = await evaluateChecklist(await getAccessContext(s.users.adminX.id), "CHECKLIST_INGRESO", {}, { contractId: s.contracts.contractAX.id });
-    expect(ev.items.some((i) => i.code === "A-RET")).toBe(false);
-    expect(await db.requirementVersion.count({ where: { requirementId: req.id, status: "RETIRADA" } })).toBe(1);
-  });
-
-  it("un requisito limitado a una faena no aparece en otra faena", async () => {
-    await createMandanteRequirement(await getAccessContext(s.users.adminA.id), {
-      mandanteId: s.orgs.mandanteA.id, code: "A-F1", level: "ASIGNACION", text: "Inducción especial Faena A2",
-      contractId: s.contracts.contractAY.id, siteId: s.sites.siteA2.id,
-    });
-    const ctxY = await getAccessContext(s.users.adminY.id);
-    const conFaena = await evaluateChecklist(ctxY, "CHECKLIST_INGRESO", {}, { contractId: s.contracts.contractAY.id, siteId: s.sites.siteA2.id });
-    const sinFaena = await evaluateChecklist(ctxY, "CHECKLIST_INGRESO", {}, { contractId: s.contracts.contractAY.id });
-    expect(conFaena.items.some((i) => i.code === "A-F1")).toBe(true);
-    expect(sinFaena.items.some((i) => i.code === "A-F1")).toBe(false);
-  });
-
+describe("Alcance por contrato", () => {
   it("no se puede evaluar con un contrato ajeno", async () => {
     const ctxY = await getAccessContext(s.users.adminY.id);
     await expect(evaluateChecklist(ctxY, "CHECKLIST_INGRESO", {}, { contractId: s.contracts.contractAX.id })).rejects.toBeInstanceOf(AccessDenied);
-  });
-
-  it("solo administradores o evaluadores de la propia mandante pueden crearlos", async () => {
-    const base = { mandanteId: s.orgs.mandanteA.id, code: "A-X", level: "EMPRESA" as const, text: "x" };
-    await expect(createMandanteRequirement(await getAccessContext(s.users.adminB.id), base)).rejects.toBeInstanceOf(AccessDenied);
-    await expect(createMandanteRequirement(await getAccessContext(s.users.adminX.id), base)).rejects.toBeInstanceOf(AccessDenied);
-    await expect(createMandanteRequirement(await getAccessContext(s.users.adminA.id), { ...base, code: "CI-99" })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(createMandanteRequirement(await getAccessContext(s.users.evaluadorA.id), base)).resolves.toBeDefined();
-  });
-
-  it("la base impide limitar un requisito a un contrato de otra mandante", async () => {
-    await expect(
-      createMandanteRequirement(await getAccessContext(s.users.adminA.id), {
-        mandanteId: s.orgs.mandanteA.id, code: "A-Y", level: "EMPRESA", text: "x", contractId: s.contracts.contractBX.id,
-      }),
-    ).rejects.toThrow();
   });
 });

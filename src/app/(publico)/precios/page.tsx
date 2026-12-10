@@ -10,7 +10,7 @@ const clp = (n: number) =>
     n,
   );
 const audience = {
-  CONTRATISTA: "Para empresas contratistas",
+  CONTRATISTA: "Para contratistas y subcontratistas",
   MANDANTE: "Para empresas mandantes",
 } as const;
 
@@ -50,16 +50,8 @@ export default function PreciosPage() {
             cobrar se indicará si incluyen IVA.
           </li>
           <li>
-            Una mandante puede pagar el servicio de una contratista; nunca se
-            cobra dos veces la misma suscripción.
-          </li>
-          <li>
             Cancelas cuando quieras desde «Suscripción y pagos»; el servicio
             sigue hasta el fin del período pagado y no se renueva.
-          </li>
-          <li>
-            El estado de pago no cambia la revisión de documentos, la
-            homologación ni la habilitación.
           </li>
           <li>
             La política de reembolsos se definirá antes de activar los cobros
