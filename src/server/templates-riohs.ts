@@ -2,7 +2,7 @@ import "server-only";
 
 /**
  * Articulado del Reglamento Interno de Orden, Higiene y Seguridad (Código del Trabajo, arts. 153 a 157;
- * Ley 16.744, art. 67; Ley 21.643). Borrador que revisa y aprueba el abogado del equipo.
+ * Ley 16.744, art. 67; Ley 21.643). Borrador que revisa y firma el prevencionista del equipo.
  * Lo que depende de la empresa y no se le preguntó (horarios, pago) queda marcado para completar.
  */
 export type RiohsInput = {

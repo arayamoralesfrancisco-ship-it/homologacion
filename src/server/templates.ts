@@ -4,7 +4,7 @@ import { riohsArticles } from "./templates-riohs";
 /**
  * Plantillas de documentos según la legislación chilena de seguridad y salud en el trabajo.
  * Cada plantilla se rellena con las respuestas del cliente. El texto es un borrador profesional:
- * lo revisa y aprueba un prevencionista o abogado del equipo antes de entregarse.
+ * lo revisa y firma el prevencionista del equipo antes de entregarse.
  * Las referencias se escriben sin número de artículo cuando no están confirmadas; el equipo
  * debe validar el texto vigente en bcn.cl (Biblioteca del Congreso Nacional).
  */

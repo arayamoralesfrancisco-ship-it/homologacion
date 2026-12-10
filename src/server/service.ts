@@ -17,13 +17,14 @@ import type { ProfessionalRole } from "@/generated/prisma/client";
  */
 
 /**
- * Documentos del catálogo (hoja «Documentos legales») que el equipo elabora, y quién los aprueba.
+ * Documentos del catálogo (hoja «Documentos legales») que el equipo elabora, y quién los firma.
+ * Por ahora el equipo es un prevencionista de riesgos habilitado por la SEREMI: firma todos (D20).
  * Los demás (contratos, liquidaciones, cotizaciones, etc.) los genera la propia empresa o un tercero.
  * shortcut: lista fija en código; cuando el equipo administre plantillas, moverla a la base de datos.
  */
 export const GENERABLE: Record<string, ProfessionalRole> = {
-  "DL-02": "ABOGADO",
-  "DL-03": "ABOGADO",
+  "DL-02": "PREVENCIONISTA",
+  "DL-03": "PREVENCIONISTA",
   "DL-04": "PREVENCIONISTA",
   "DL-05": "PREVENCIONISTA",
   "DL-06": "PREVENCIONISTA",

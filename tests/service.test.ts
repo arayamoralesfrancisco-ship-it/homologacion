@@ -149,6 +149,10 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     expect(await saveDocumentContent(pc, doc.id, doc.versions[0].content + "\nNota")).toBe(2);
   });
 
+  it("por ahora todos los documentos los firma el prevencionista habilitado", () => {
+    expect(new Set(Object.values(GENERABLE))).toEqual(new Set(["PREVENCIONISTA"]));
+  });
+
   it("reconoce PDF y Word por su contenido, no por el nombre", () => {
     expect(detectSignedType(Buffer.from("%PDF-1.4"))?.label).toBe("PDF");
     expect(detectSignedType(Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("word/document.xml")]))?.label).toBe("Word");

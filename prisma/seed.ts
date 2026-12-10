@@ -49,13 +49,8 @@ async function main() {
 
   // Administrador de la plataforma (sin empresa): crea empresas y vínculos.
   await db.user.create({ data: { email: "plataforma@demo.cl", name: "Admin Plataforma", passwordHash, isPlatformAdmin: true } });
-  // Equipo de Homologa Prevención: revisan y aprueban los documentos en la app.
-  await db.user.createMany({
-    data: [
-      { email: "prevencionista@demo.cl", name: "Paula Prevencionista", passwordHash, professionalRole: "PREVENCIONISTA" },
-      { email: "abogado@demo.cl", name: "Andrés Abogado", passwordHash, professionalRole: "ABOGADO" },
-    ],
-  });
+  // Equipo de Homologa Prevención: el prevencionista revisa, firma y entrega los documentos.
+  await db.user.create({ data: { email: "prevencionista@demo.cl", name: "Paula Prevencionista", passwordHash, professionalRole: "PREVENCIONISTA" } });
 
   // Montajes trabaja para ambas mandantes; Aseo solo para Minera.
   const relMM = await db.contractorRelationship.create({ data: { mandanteId: minera.id, contratistaId: montajes.id } });
@@ -94,7 +89,7 @@ async function main() {
   console.log("Datos de demostración cargados. Cuentas (misma contraseña para todas):");
   for (const u of users) console.log(`  ${u.email}`);
   console.log("  plataforma@demo.cl (administrador de la plataforma)");
-  console.log("  prevencionista@demo.cl y abogado@demo.cl (equipo que revisa y aprueba documentos)");
+  console.log("  prevencionista@demo.cl (equipo: revisa, firma y entrega los documentos)");
 }
 
 main()
