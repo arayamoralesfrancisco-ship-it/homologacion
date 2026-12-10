@@ -139,6 +139,18 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     await clientReply(cx, second, "No, gracias.");
     expect(await status(second)).toBe("ENTREGADA");
 
+    // Documentos de homologación (fuera del catálogo) y a medida: cualquier documento que valide el prevencionista.
+    const ast = await addDocument(pc, second, "HP-01");
+    expect(await status(second)).toBe("EN_ELABORACION"); // tenía todo entregado: vuelve a estar en curso
+    expect(await db.serviceDocument.findUniqueOrThrow({ where: { id: ast } })).toMatchObject({ title: "Análisis Seguro de Trabajo (AST) por tarea crítica", requirementVersionId: null });
+    await expect(addDocument(pc, second, "HP-01")).rejects.toThrow("ya está");
+    await expect(addDocument(pc, second, "AM", "x")).rejects.toThrow("nombre");
+    const custom = await addDocument(pc, second, "AM", "AST para trabajo en altura en techumbre");
+    await addDocument(pc, second, "AM", "Plan de izaje de la grúa");
+    await expect(addDocument(pc, second, "AM", "ast para trabajo en altura en techumbre ")).rejects.toThrow("ya está");
+    expect((await db.serviceDocumentVersion.findFirstOrThrow({ where: { documentId: custom } })).content).toContain("AST PARA TRABAJO EN ALTURA");
+    expect(await db.notification.count({ where: { userId: s.users.adminX.id, title: { startsWith: "Estamos preparando" } } })).toBe(4);
+
     // Cerrar sin documentos: solo el equipo, con un mensaje que el cliente ve y le avisa.
     await expect(closeRequest(cx, third, "Ya tienes todo.")).rejects.toThrow(AccessDenied);
     await expect(closeRequest(pc, third, "x")).rejects.toBeInstanceOf(ValidationError);

@@ -49,7 +49,7 @@ export async function askClientAction(_: FormState, fd: FormData) {
 export async function addDocumentAction(_: FormState, fd: FormData) {
   const { ctx } = await requireAccess();
   return guarded(async () => {
-    await addDocument(ctx, String(fd.get("requestId")), String(fd.get("code") ?? ""));
+    await addDocument(ctx, String(fd.get("requestId")), String(fd.get("code") ?? ""), String(fd.get("title") ?? ""));
     return "Documento agregado. Ábrelo para revisar el borrador y adjuntar el firmado.";
   });
 }

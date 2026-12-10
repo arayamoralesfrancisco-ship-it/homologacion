@@ -73,7 +73,7 @@ export function RequestWizard({ organizationId, type, profile }: WizardProps) {
       <StepDots steps={STEPS} current={step} />
       <input type="hidden" name="organizationId" value={organizationId} />
 
-      <Step n={0} step={step} title="¿Qué necesitas resolver?" help="Cuéntalo con tus palabras. No necesitas saber nombres de decretos ni de documentos.">
+      <Step n={0} step={step} title="¿Qué necesitas resolver?" help="Cuéntalo con tus palabras. No necesitas saber nombres de decretos ni de documentos. Puedes pedir cualquier documento de prevención, por ejemplo para homologarte con una mandante.">
         <textarea
           name="need"
           required

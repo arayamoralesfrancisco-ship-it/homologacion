@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
-import { getRequestForTeam, listGenerable } from "@/server/service";
+import { A_MEDIDA, HOMOLOGACION, getRequestForTeam, listGenerable } from "@/server/service";
 import { formatDate, orgTypeLabel } from "@/components/labels";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/cards";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ActionForm } from "@/components/action-form";
-import { Field, Select, inputClass } from "@/components/fields";
+import { Field, Select, TextInput, inputClass } from "@/components/fields";
 import { addDocumentAction, askClientAction, closeRequestAction } from "../../actions";
 import { roleName, teamDocStatus, teamRequestStatus } from "../../labels";
 
@@ -40,6 +40,8 @@ export default async function EquipoSolicitudPage({ params }: PageProps<"/equipo
   const st = teamRequestStatus[r.status];
   const inRequest = new Set(r.documents.map((d) => d.code));
   const addable = (await listGenerable()).filter((g) => !inRequest.has(g.code));
+  const isMandante = r.organization.kind === "MANDANTE";
+  const extra = Object.entries(HOMOLOGACION).filter(([code, h]) => !inRequest.has(code) && (!h.soloMandante || isMandante));
   const canClose = r.status !== "ENTREGADA" && r.documents.every((d) => d.status === "ENTREGADO");
 
   return (
@@ -104,7 +106,7 @@ export default async function EquipoSolicitudPage({ params }: PageProps<"/equipo
               <li key={d.id}>
                 <Link href={`/equipo/documentos/${d.id}`} className="flex items-center gap-3 rounded-3xl border-2 border-borde bg-white p-5 hover:border-marino/30">
                   <div className="flex-1">
-                    <p className="text-lg font-bold text-marino">{d.code} · {d.title}</p>
+                    <p className="text-lg font-bold text-marino">{d.code === A_MEDIDA ? "A medida" : d.code} · {d.title}</p>
                     <p className="text-sm text-slate-600">
                       Lo aprueba: {roleName[d.reviewerRole]}
                       {d.reviewerRole === role && d.status === "EN_REVISION" && <strong className="text-marino"> · te toca a ti</strong>}
@@ -117,20 +119,38 @@ export default async function EquipoSolicitudPage({ params }: PageProps<"/equipo
             );
           })}
         </ul>
-        {addable.length > 0 && (
-          <ActionForm action={addDocumentAction} submitLabel="Agregar documento" pendingLabel="Agregando…" className="space-y-3 rounded-3xl bg-slate-50 p-5">
-            <input type="hidden" name="requestId" value={r.id} />
-            <Field label="Agregar otro documento a esta solicitud">
-              <Select name="code" required>
-                {addable.map((g) => (
-                  <option key={g.code} value={g.code}>
-                    {g.code} · {g.version.originalText}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </ActionForm>
-        )}
+        <ActionForm action={addDocumentAction} submitLabel="Agregar documento" pendingLabel="Agregando…" className="space-y-3 rounded-3xl bg-slate-50 p-5">
+          <input type="hidden" name="requestId" value={r.id} />
+          <Field label="Agregar otro documento a esta solicitud">
+            <Select name="code" required defaultValue="">
+              <option value="" disabled>
+                Elige…
+              </option>
+              <option value={A_MEDIDA}>Otro documento a medida (escribe el nombre abajo)</option>
+              {extra.length > 0 && (
+                <optgroup label="Documentos de homologación">
+                  {extra.map(([code, h]) => (
+                    <option key={code} value={code}>
+                      {h.title}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {addable.length > 0 && (
+                <optgroup label="Documentos legales del catálogo">
+                  {addable.map((g) => (
+                    <option key={g.code} value={g.code}>
+                      {g.code} · {g.version.originalText}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </Select>
+          </Field>
+          <Field label="Nombre del documento a medida" hint="Solo si elegiste «Otro documento a medida». Por ejemplo: AST para trabajo en altura en techumbre.">
+            <TextInput name="title" maxLength={200} />
+          </Field>
+        </ActionForm>
         {canClose && (
           <ActionForm action={closeRequestAction} submitLabel="Cerrar solicitud" pendingLabel="Cerrando…" className="space-y-3 rounded-3xl bg-slate-50 p-5">
             <input type="hidden" name="requestId" value={r.id} />

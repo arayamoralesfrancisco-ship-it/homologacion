@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Download, FileSignature, Lightbulb } from "lucide-react";
 import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
-import { SIGNED_ACCEPT, fileKindLabel, getDocumentForTeam } from "@/server/service";
+import { SIGNED_ACCEPT, fileKindLabel, getDocumentForTeam, A_MEDIDA } from "@/server/service";
 import { formatDate } from "@/components/labels";
 import { PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
@@ -54,7 +54,7 @@ export default async function EquipoDocumentoPage({ params }: PageProps<"/equipo
       </Link>
       <PageHeader
         title={doc.title}
-        description={`${doc.code} · lo firma: ${roleName[doc.reviewerRole]}`}
+        description={`${doc.code === A_MEDIDA ? "A medida" : doc.code} · lo firma: ${roleName[doc.reviewerRole]}`}
         actions={<StatusPill tone={st.tone}>{st.label}</StatusPill>}
       />
 
