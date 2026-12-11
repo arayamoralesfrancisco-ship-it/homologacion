@@ -7,7 +7,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "Homologa Prevención", {
       body: data.body || "",
-      icon: "/favicon.ico",
+      icon: "/icon-192.png",
       data: { href: data.href || "/avisos" },
     }),
   );
