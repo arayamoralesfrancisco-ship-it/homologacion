@@ -7,6 +7,22 @@
 export type DocumentoBuscable = { code: string; title: string; base?: string; also?: string };
 
 export const DOCUMENTOS: DocumentoBuscable[] = [
+  // Hoja «Checklist legal de ingreso del trabajador» (solo lo que prepara el prevencionista)
+  { code: "CI-09", title: "Registro de información de riesgos laborales (IRL) al ingreso", base: "DL-12", also: "irl das odi informar riesgos ingreso trabajador" },
+  { code: "CI-10", title: "Registro de inducción específica del puesto u obra", base: "DL-13", also: "induccion puesto obra ingreso" },
+  { code: "CI-11", title: "Difusión de la matriz IPER al trabajador", base: "DL-05", also: "matriz iper miper difusion ingreso" },
+  { code: "CI-12", title: "Difusión de los procedimientos de trabajo seguro (PTS)", base: "DL-09", also: "procedimiento trabajo seguro pts difusion ingreso" },
+  { code: "CI-13", title: "Registro de entrega de EPP con tallas y firmas", base: "DL-11", also: "epp entrega elementos proteccion ingreso" },
+  { code: "CI-14", title: "Ficha de certificación y reposición de EPP", base: "DL-10", also: "epp certificacion reposicion" },
+  { code: "CI-15", title: "Registro de capacitación de ingreso (curso de 8 horas)", base: "DL-14", also: "capacitacion 8 horas ingreso curso" },
+  { code: "CI-16", title: "Verificación de aptitud para tareas especiales", also: "aptitud examen preocupacional altura geografica" },
+  { code: "CI-17", title: "Instructivo de accidentes, primeros auxilios y derivación a la mutual", also: "accidentes primeros auxilios derivacion mutual instructivo" },
+  { code: "CI-18", title: "Registro de inducción de ingreso a obra y reglas del mandante", base: "DL-13", also: "induccion obra mandante acceso ingreso" },
+  { code: "CI-19", title: "Registro de licencias y autorizaciones para equipos y vehículos", base: "DL-26", also: "licencias autorizaciones equipos vehiculos" },
+  { code: "CI-20", title: "Constancia de entrega del Reglamento Interno al trabajador", base: "DL-03", also: "riohs reglamento interno entrega recepcion" },
+  { code: "CI-21", title: "Registro de reinducción por cambio de tarea o proceso", base: "DL-13", also: "reinduccion cambio tarea proceso" },
+  { code: "CI-22", title: "Autorización para tareas críticas (altura, izaje, espacios confinados)", base: "DL-26", also: "autorizacion tareas criticas altura izaje confinado" },
+  { code: "CI-23", title: "Carpeta individual del trabajador (inducciones, EPP y capacitaciones)", also: "carpeta individual trabajador respaldo" },
   // Reglamentos y política
   { code: "DL-02", title: "Reglamento Interno de Orden, Higiene y Seguridad (RIOHS)", also: "reglamento interno riohs rioh" },
   { code: "DL-03", title: "Comprobante de entrega del Reglamento Interno", also: "riohs entrega difusion recepcion" },
@@ -79,6 +95,14 @@ export const A_MEDIDA = "AM";
 
 export const documentoByCode = new Map(DOCUMENTOS.map((d) => [d.code, d]));
 
+/** Las dos hojas del checklist de homologación (Excel del cliente) y los demás documentos de prevención. */
+export const GRUPOS = [
+  { id: "ingreso", title: "Checklist legal de ingreso del trabajador" },
+  { id: "legales", title: "Documentos legales" },
+  { id: "otros", title: "Otros documentos de prevención" },
+] as const;
+export const grupoDe = (code: string): (typeof GRUPOS)[number]["id"] => (code.startsWith("CI-") ? "ingreso" : code.startsWith("DL-") ? "legales" : "otros");
+
 const norm = (s: string) =>
   s
     .normalize("NFD")
@@ -86,7 +110,7 @@ const norm = (s: string) =>
     .toLowerCase();
 
 /** Busca por cada palabra escrita en el nombre y los sinónimos («pts altura», «matriz», «riohs»). */
-export function buscarDocumentos(query: string, limit = 12) {
+export function buscarDocumentos(query: string, limit = 100) {
   const words = norm(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return DOCUMENTOS.filter((d) => {

@@ -22,7 +22,7 @@ export default async function NuevaSolicitudPage({ searchParams }: PageProps<"/s
     <div className="mx-auto max-w-3xl space-y-6">
       {(await searchParams).bienvenida === "1" && (
         <Alert tone="ok" title="¡Tu cuenta está lista!">
-          Busca los documentos que necesitas, agrégalos y envía. Nosotros los creamos; no necesitas tener nada preparado.
+          Responde unas preguntas, marca los documentos que necesitas y envía. Nosotros los creamos; no necesitas tener nada preparado.
         </Alert>
       )}
       <RequestWizard

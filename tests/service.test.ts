@@ -30,7 +30,7 @@ import {
   MAX_REQUESTS_PER_DAY,
 } from "@/server/service";
 import { buildScenario, PASSWORD } from "./fixtures";
-import { DOCUMENTOS, buscarDocumentos } from "@/lib/documentos";
+import { DOCUMENTOS, GRUPOS, buscarDocumentos, grupoDe } from "@/lib/documentos";
 
 let s: Awaited<ReturnType<typeof buildScenario>>;
 const ctx = (id: string) => getAccessContext(id);
@@ -125,13 +125,18 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     expect(titles("matriz")).toEqual(expect.arrayContaining(["Matriz IPER (identificación de peligros y evaluación de riesgos)", "Matriz de riesgos por cargo", "Matriz de requisitos legales"]));
     expect(titles("procedimiento de trabajo seguro")).toEqual(expect.arrayContaining(["Procedimiento de Trabajo Seguro (PTS) general", "Procedimiento de Trabajo Seguro (PTS) específico de una tarea", "Procedimiento de trabajo en altura", "Procedimiento de manejo manual de cargas"]));
     expect(titles("pts altura")).toEqual(["Procedimiento de trabajo en altura"]);
-    expect(titles("RIOHS")[0]).toBe("Reglamento Interno de Orden, Higiene y Seguridad (RIOHS)");
+    expect(titles("RIOHS")).toContain("Reglamento Interno de Orden, Higiene y Seguridad (RIOHS)");
     expect(titles("irl")).toContain("IRL por cargo (Información de Riesgos Laborales)");
     expect(titles("politica")).toContain("Política de Seguridad y Salud en el Trabajo");
     expect(titles("  ")).toEqual([]);
     // Cada documento de la lista tiene código único y, si usa una plantilla del catálogo, el equipo la elabora.
     expect(new Set(DOCUMENTOS.map((d) => d.code)).size).toBe(DOCUMENTOS.length);
     for (const d of DOCUMENTOS) if (d.code.startsWith("DL-") || d.base) expect(GENERABLE[d.base ?? d.code]).toBe("PREVENCIONISTA");
+    // El checklist muestra las dos hojas del Excel de homologación y luego los demás documentos.
+    expect(grupoDe("CI-09")).toBe("ingreso");
+    expect(grupoDe("DL-02")).toBe("legales");
+    expect(grupoDe("PTS-01")).toBe("otros");
+    for (const g of GRUPOS) expect(DOCUMENTOS.some((d) => grupoDe(d.code) === g.id)).toBe(true);
   });
 
   it("el equipo agrega documentos o cierra la solicitud; preguntar tras entregar no la deja abierta", async () => {
