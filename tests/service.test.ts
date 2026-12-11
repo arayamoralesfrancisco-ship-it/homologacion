@@ -11,7 +11,8 @@ import { draftDocx } from "@/server/draft-docx";
 import { DbStorage } from "@/server/storage";
 import {
   GENERABLE,
-  HOMOLOGACION,
+  MAX_DOCUMENTS_PER_REQUEST,
+  type RequestedDocument,
   MISSING,
   approveDocument,
   askClient,
@@ -29,7 +30,7 @@ import {
   MAX_REQUESTS_PER_DAY,
 } from "@/server/service";
 import { buildScenario, PASSWORD } from "./fixtures";
-import { homologacionFor } from "@/lib/motivos";
+import { DOCUMENTOS, buscarDocumentos } from "@/lib/documentos";
 
 let s: Awaited<ReturnType<typeof buildScenario>>;
 const ctx = (id: string) => getAccessContext(id);
@@ -84,68 +85,83 @@ describe("Registro", () => {
 });
 
 describe("Solicitud, propuesta de documentos y aprobación", () => {
-  const submit = async () =>
+  const submit = async (documents: RequestedDocument[] = [{ code: "DL-02" }, { code: "DL-05" }, { code: "PTS-02" }]) =>
     submitRequest(await ctx(s.users.adminX.id), {
       organizationId: s.orgs.contratistaX.id,
-      need: "Voy a comenzar trabajos en una obra y me pidieron documentos de prevención.",
+      documents,
       answers: { faena: "Obra Norte", contratante: "Mandante A" },
       profile: PROFILE,
     });
+  const status = async (id: string) => (await db.serviceRequest.findUniqueOrThrow({ where: { id } })).status;
 
-  it("genera borradores solo de documentos que el equipo elabora y avisa a cliente y equipo", async () => {
-    const id = await submit();
-    const docs = await db.serviceDocument.findMany({ where: { requestId: id }, include: { versions: true } });
-    expect(docs.length).toBeGreaterThan(0);
-    expect(docs.every((d) => (GENERABLE[d.code] ?? (HOMOLOGACION[d.code] && "PREVENCIONISTA")) === d.reviewerRole)).toBe(true);
-    expect(docs.some((d) => d.code === "DL-24")).toBe(false); // liquidaciones: no las elabora el equipo
-    const v = docs[0].versions[0];
-    expect(v.content).toContain("Contratista X");
-    expect(v.content).toContain("Obra Norte");
-    expect(v.content).toContain(MISSING); // lo que falta queda marcado, no se inventa
+  it("envía solo los documentos que eligió el cliente, con sus datos, y avisa a cliente y equipo", async () => {
+    const id = await submit([{ code: "DL-05" }, { code: "PTS-02" }, { code: "AM", title: "Plan de izaje de la grúa" }, { code: "DL-05" }]);
+    const docs = await db.serviceDocument.findMany({ where: { requestId: id }, include: { versions: true }, orderBy: { code: "asc" } });
+    expect(docs.map((d) => [d.code, d.title])).toEqual([
+      ["AM", "Plan de izaje de la grúa"],
+      ["DL-05", "Matriz IPER (identificación de peligros y evaluación de riesgos)"],
+      ["PTS-02", "Procedimiento de trabajo en altura"],
+    ]);
+    expect(docs.every((d) => d.reviewerRole === "PREVENCIONISTA")).toBe(true);
+    expect(docs.find((d) => d.code === "DL-05")!.requirementVersionId).not.toBeNull(); // del catálogo
+    const altura = docs.find((d) => d.code === "PTS-02")!.versions[0].content;
+    expect(altura).toContain("PROCEDIMIENTO DE TRABAJO EN ALTURA");
+    expect(altura).toContain("Contratista X");
+    expect(altura).toContain("Obra Norte");
+    expect(altura).toContain(MISSING); // lo que falta queda marcado, no se inventa
     expect(await db.notification.count({ where: { userId: s.users.adminX.id, kind: "SOLICITUD" } })).toBe(1);
     expect(await db.notification.count({ where: { userId: prevencionista.id, kind: "EQUIPO" } })).toBe(1);
+
+    // Nada que pedir, un documento que no existe, un nombre vacío o demasiados: se rechaza.
+    await expect(submit([])).rejects.toThrow("al menos un documento");
+    await expect(submit([{ code: "XX-99" }])).rejects.toThrow("Elige");
+    await expect(submit([{ code: "AM", title: "ab" }])).rejects.toThrow("nombre");
+    await expect(submit(Array.from({ length: MAX_DOCUMENTS_PER_REQUEST + 1 }, (_, i) => ({ code: "AM", title: `Documento ${i}` })))).rejects.toThrow("hasta");
   });
 
-  it("una segunda solicitud no repite documentos que el equipo ya tiene o ya entregó", async () => {
-    const first = await submit();
-    const n = await db.serviceDocument.count({ where: { requestId: first } });
-    expect(n).toBeGreaterThan(0);
-    const second = await submit();
-    expect(await db.serviceDocument.count({ where: { requestId: second } })).toBe(0);
-    expect(await db.serviceDocument.count({ where: { organizationId: s.orgs.contratistaX.id } })).toBe(n);
+  it("la barra de búsqueda encuentra por nombre y sinónimos, sin importar tildes", () => {
+    const titles = (q: string) => buscarDocumentos(q, 50).map((d) => d.title);
+    expect(titles("matriz")).toEqual(expect.arrayContaining(["Matriz IPER (identificación de peligros y evaluación de riesgos)", "Matriz de riesgos por cargo", "Matriz de requisitos legales"]));
+    expect(titles("procedimiento de trabajo seguro")).toEqual(expect.arrayContaining(["Procedimiento de Trabajo Seguro (PTS) general", "Procedimiento de Trabajo Seguro (PTS) específico de una tarea", "Procedimiento de trabajo en altura", "Procedimiento de manejo manual de cargas"]));
+    expect(titles("pts altura")).toEqual(["Procedimiento de trabajo en altura"]);
+    expect(titles("RIOHS")[0]).toBe("Reglamento Interno de Orden, Higiene y Seguridad (RIOHS)");
+    expect(titles("irl")).toContain("IRL por cargo (Información de Riesgos Laborales)");
+    expect(titles("politica")).toContain("Política de Seguridad y Salud en el Trabajo");
+    expect(titles("  ")).toEqual([]);
+    // Cada documento de la lista tiene código único y, si usa una plantilla del catálogo, el equipo la elabora.
+    expect(new Set(DOCUMENTOS.map((d) => d.code)).size).toBe(DOCUMENTOS.length);
+    for (const d of DOCUMENTOS) if (d.code.startsWith("DL-") || d.base) expect(GENERABLE[d.base ?? d.code]).toBe("PREVENCIONISTA");
   });
 
-  it("en una solicitud sin propuestas el equipo agrega documentos o la cierra con un mensaje", async () => {
-    await submit();
-    const second = await submit();
-    const third = await submit();
+  it("el equipo agrega documentos o cierra la solicitud; preguntar tras entregar no la deja abierta", async () => {
+    const second = await submit([{ code: "DL-02" }]);
     const pc = await ctx(prevencionista.id);
     const cx = await ctx(s.users.adminX.id);
-    const status = async (id: string) => (await db.serviceRequest.findUniqueOrThrow({ where: { id } })).status;
 
-    // Agregar: solo el equipo, solo documentos que elabora, sin repetir.
-    await expect(addDocument(cx, second, "DL-02")).rejects.toThrow(AccessDenied);
-    await expect(addDocument(pc, second, "DL-24")).rejects.toThrow("Elige");
-    const docId = await addDocument(pc, second, "DL-02");
-    await expect(addDocument(pc, second, "DL-02")).rejects.toThrow("ya está");
+    // Agregar: solo el equipo, solo documentos de la lista o a medida, sin repetir.
+    await expect(addDocument(cx, second, "DL-05")).rejects.toThrow(AccessDenied);
+    await expect(addDocument(pc, second, "XX-99")).rejects.toThrow("Elige");
+    const docId = await addDocument(pc, second, "DL-05");
+    await expect(addDocument(pc, second, "DL-05")).rejects.toThrow("ya está");
     expect((await db.serviceDocumentVersion.findFirstOrThrow({ where: { documentId: docId } })).content).toContain("Contratista X");
 
     // No se cierra con documentos pendientes; al entregar el último, se cierra sola.
-    await expect(closeRequest(pc, second, "Listo, ya tienes todo.")).rejects.toThrow("Quedan 1");
-    await attachSignedFile(pc, docId, new File([Buffer.from("%PDF-1.7 firmado")], "f.pdf"));
-    await approveDocument(pc, docId);
+    await expect(closeRequest(pc, second, "Listo, ya tienes todo.")).rejects.toThrow("Quedan 2");
+    for (const d of await db.serviceDocument.findMany({ where: { requestId: second } })) {
+      await attachSignedFile(pc, d.id, new File([Buffer.from("%PDF-1.7 firmado")], "f.pdf"));
+      await approveDocument(pc, d.id);
+    }
     expect(await status(second)).toBe("ENTREGADA");
 
-    // Preguntar después de entregar: cuando el cliente responde, vuelve a «entregada» (no queda abierta para siempre).
+    // Preguntar después de entregar: cuando el cliente responde, vuelve a «entregada».
     await askClient(pc, second, "¿Necesitas algo más para esta obra?");
     await clientReply(cx, second, "No, gracias.");
     expect(await status(second)).toBe("ENTREGADA");
 
-    // Documentos de homologación (fuera del catálogo) y a medida: cualquier documento que valide el prevencionista.
+    // Documentos de homologación y a medida: cualquier documento que valide el prevencionista.
     const ast = await addDocument(pc, second, "HP-01");
     expect(await status(second)).toBe("EN_ELABORACION"); // tenía todo entregado: vuelve a estar en curso
-    expect(await db.serviceDocument.findUniqueOrThrow({ where: { id: ast } })).toMatchObject({ title: "Análisis Seguro de Trabajo (AST) por tarea crítica", requirementVersionId: null });
-    await expect(addDocument(pc, second, "HP-01")).rejects.toThrow("ya está");
+    expect(await db.serviceDocument.findUniqueOrThrow({ where: { id: ast } })).toMatchObject({ title: "Análisis Seguro de Trabajo (AST) por tarea", requirementVersionId: null });
     await expect(addDocument(pc, second, "AM", "x")).rejects.toThrow("nombre");
     const custom = await addDocument(pc, second, "AM", "AST para trabajo en altura en techumbre");
     await addDocument(pc, second, "AM", "Plan de izaje de la grúa");
@@ -153,47 +169,15 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     expect((await db.serviceDocumentVersion.findFirstOrThrow({ where: { documentId: custom } })).content).toContain("AST PARA TRABAJO EN ALTURA");
     expect(await db.notification.count({ where: { userId: s.users.adminX.id, title: { startsWith: "Estamos preparando" } } })).toBe(4);
 
-    // Cerrar sin documentos: solo el equipo, con un mensaje que el cliente ve y le avisa.
-    await expect(closeRequest(cx, third, "Ya tienes todo.")).rejects.toThrow(AccessDenied);
-    await expect(closeRequest(pc, third, "x")).rejects.toBeInstanceOf(ValidationError);
-    await closeRequest(pc, third, "Ya tienes todos tus documentos en «Mis documentos».");
-    expect(await status(third)).toBe("ENTREGADA");
-    expect((await getRequestForClient(cx, third))!.messages.map((m) => m.text)).toEqual(["Ya tienes todos tus documentos en «Mis documentos»."]);
+    // Cerrar una solicitud sin documentos (p. ej. antiguas): solo el equipo, con un mensaje que el cliente ve.
+    const empty = (await db.serviceRequest.create({ data: { organizationId: s.orgs.contratistaX.id, createdById: s.users.adminX.id, need: "Consulta", answers: {} } })).id;
+    await expect(closeRequest(cx, empty, "Ya tienes todo.")).rejects.toThrow(AccessDenied);
+    await expect(closeRequest(pc, empty, "x")).rejects.toBeInstanceOf(ValidationError);
+    await closeRequest(pc, empty, "Ya tienes todos tus documentos en «Mis documentos».");
+    expect(await status(empty)).toBe("ENTREGADA");
+    expect((await getRequestForClient(cx, empty))!.messages.map((m) => m.text)).toEqual(["Ya tienes todos tus documentos en «Mis documentos»."]);
     expect(await db.notification.count({ where: { userId: s.users.adminX.id, title: "Tu solicitud está cerrada" } })).toBe(1);
-    await expect(closeRequest(pc, third, "Otra vez cerrada.")).rejects.toThrow("ya está cerrada");
-  });
-
-  it("según para qué lo necesita, prepara también los documentos de homologación", async () => {
-    const cx = await ctx(s.users.adminX.id);
-    const send = () =>
-      submitRequest(cx, {
-        organizationId: s.orgs.contratistaX.id,
-        need: "Me pidieron homologarme con la minera para entrar a la faena.",
-        answers: { faena: "Faena Sur", contratante: "Minera A", tareasCriticas: "Trabajo en altura", motivos: ["homologacion"] },
-        profile: PROFILE,
-      });
-    const codes = async (id: string) => (await db.serviceDocument.findMany({ where: { requestId: id }, select: { code: true } })).map((d) => d.code);
-    const first = await codes(await send());
-    expect(first).toEqual(expect.arrayContaining(["HP-01", "HP-02", "HP-03", "HP-12", "DL-02"]));
-    expect(first).not.toContain("HP-08"); // no hubo accidente
-    const ast = await db.serviceDocument.findFirstOrThrow({ where: { code: "HP-01" }, include: { versions: true } });
-    expect(ast.versions[0].content).toContain("Faena Sur");
-    expect(ast.versions[0].content).toContain("Homologarme o acreditarme con una mandante");
-    // Segunda homologación (otra faena): se repiten los de la obra, no los de la empresa.
-    const second = await codes(await send());
-    expect(second).toEqual(expect.arrayContaining(["HP-01", "HP-02", "HP-12"]));
-    expect(second).not.toContain("HP-03");
-    expect(second.some((c) => c.startsWith("DL-"))).toBe(false);
-  });
-
-  it("reglas de los documentos de homologación", () => {
-    const base: Parameters<typeof homologacionFor>[0] = { motivos: [], isMandante: false, tareasCriticas: false, entregaEpp: null, personas: null };
-    expect(homologacionFor(base)).toEqual([]);
-    expect(homologacionFor({ ...base, motivos: ["accidente"] })).toEqual(["HP-07", "HP-08"]);
-    expect(homologacionFor({ ...base, entregaEpp: true })).toEqual(["HP-04"]);
-    expect(homologacionFor({ ...base, motivos: ["contratistas"] })).toEqual([]); // solo mandantes
-    expect(homologacionFor({ ...base, isMandante: true, motivos: ["contratistas"], personas: 20 })).toEqual(["HP-13"]);
-    expect(homologacionFor({ ...base, isMandante: true, motivos: ["contratistas"], personas: 80 })).toEqual(["HP-13", "HP-14"]);
+    await expect(closeRequest(pc, empty, "Otra vez cerrada.")).rejects.toThrow("ya está cerrada");
   });
 
   it("limita las solicitudes diarias de una empresa", async () => {
@@ -206,7 +190,7 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
     expect(await getRequestForClient(await ctx(s.users.adminY.id), id)).toBeNull();
     await expect(teamInbox(await ctx(s.users.adminX.id))).rejects.toThrow(AccessDenied);
     await expect(
-      submitRequest(await ctx(s.users.adminY.id), { organizationId: s.orgs.contratistaX.id, need: "Quiero documentos de otra empresa", answers: {}, profile: {} }),
+      submitRequest(await ctx(s.users.adminY.id), { organizationId: s.orgs.contratistaX.id, documents: [{ code: "DL-02" }], answers: {}, profile: {} }),
     ).rejects.toThrow(AccessDenied);
   });
 

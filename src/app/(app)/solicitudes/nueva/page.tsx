@@ -22,7 +22,7 @@ export default async function NuevaSolicitudPage({ searchParams }: PageProps<"/s
     <div className="mx-auto max-w-3xl space-y-6">
       {(await searchParams).bienvenida === "1" && (
         <Alert tone="ok" title="¡Tu cuenta está lista!">
-          Responde estas preguntas y nosotros creamos todos tus documentos. No necesitas tener nada preparado.
+          Busca los documentos que necesitas, agrégalos y envía. Nosotros los creamos; no necesitas tener nada preparado.
         </Alert>
       )}
       <RequestWizard
@@ -32,12 +32,6 @@ export default async function NuevaSolicitudPage({ searchParams }: PageProps<"/s
           economicActivity: p?.economicActivity ?? null,
           dotacion: p?.dotacion ?? null,
           mutual: p?.mutual ?? null,
-          dependientes: p?.tieneTrabajadoresDependientes,
-          epp: p?.entregaEpp,
-          quimicos: p?.usaSustanciasQuimicas,
-          exposiciones: p?.tieneExposiciones,
-          licencias: p?.cargosRequierenLicencias,
-          procedimientos: p?.tareasConProcedimiento,
         }}
       />
     </div>

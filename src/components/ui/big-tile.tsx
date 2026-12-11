@@ -47,25 +47,3 @@ export function BigTile({
     </Link>
   );
 }
-
-/** Pasos numerados grandes (1 → 2 → 3) para trámites. */
-export function StepDots({ steps, current }: { steps: string[]; current: number }) {
-  return (
-    <ol className="flex items-center gap-2" aria-label={`Paso ${current + 1} de ${steps.length}`}>
-      {steps.map((s, i) => (
-        <li key={s} className="flex flex-1 items-center gap-2">
-          <span
-            aria-current={i === current ? "step" : undefined}
-            className={`grid size-10 shrink-0 place-items-center rounded-full text-lg font-extrabold ${
-              i < current ? "bg-esmeralda text-marino" : i === current ? "bg-marino text-white ring-4 ring-esmeralda/40" : "bg-slate-200 text-slate-500"
-            }`}
-          >
-            {i < current ? "✓" : i + 1}
-          </span>
-          <span className={`hidden text-sm font-semibold md:inline ${i === current ? "text-marino" : "text-slate-500"}`}>{s}</span>
-          {i < steps.length - 1 && <span className={`h-1 flex-1 rounded ${i < current ? "bg-esmeralda" : "bg-slate-200"}`} />}
-        </li>
-      ))}
-    </ol>
-  );
-}

@@ -4,11 +4,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { db } from "./db";
 import { audit } from "./audit";
 import { AccessDenied, type AccessContext } from "./access";
-import { ValidationError, ensureCompanyBook, getChecklist, saveCompanyProfile, type CompanyProfileInput } from "./company";
+import { ValidationError, saveCompanyProfile, type CompanyProfileInput } from "./company";
 import { notifyOrganization, notifyTeam } from "./notifications";
 import { MAX_FILE_BYTES, getStorage } from "./storage";
 import type { ProfessionalRole } from "@/generated/prisma/client";
-import { MOTIVOS, homologacionFor, type Motivo } from "@/lib/motivos";
+import { A_MEDIDA, documentoByCode } from "@/lib/documentos";
 
 /**
  * Servicio Homologa Prevención: el cliente responde preguntas, la app prepara borradores
@@ -60,15 +60,20 @@ export type RequestAnswers = {
   trabajadores?: string;
   tareasCriticas?: string;
   comentarios?: string; // «¿Algo más que quieras contarnos?», al final del formulario
-  motivos?: Motivo[]; // para qué necesita los documentos
 };
+
+/** Un documento elegido en la barra de búsqueda: de la lista (code) o a medida (code «AM» y su nombre). */
+export type RequestedDocument = { code: string; title?: string };
 
 export type SubmitInput = {
   organizationId: string;
-  need: string;
+  documents: RequestedDocument[];
   answers: RequestAnswers;
   profile: CompanyProfileInput;
 };
+
+/** Tope de documentos por solicitud. */
+export const MAX_DOCUMENTS_PER_REQUEST = 40;
 
 const clip = (s: string | undefined, n: number) => (s ?? "").trim().slice(0, n);
 
@@ -82,8 +87,6 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
   if (!m || m.role !== "ORG_ADMIN") throw new AccessDenied();
   const today = await db.serviceRequest.count({ where: { organizationId: input.organizationId, createdAt: { gt: new Date(Date.now() - 24 * 3600 * 1000) } } });
   if (today >= MAX_REQUESTS_PER_DAY) throw new ValidationError("Ya enviaste varias solicitudes hoy. Si necesitas algo más, escríbenos en una de ellas.");
-  const need = clip(input.need, 2000);
-  if (need.length < 10) throw new ValidationError("Cuéntanos con un poco más de detalle qué necesitas.");
   const answers: RequestAnswers = {
     faena: clip(input.answers.faena, 200),
     ubicacion: clip(input.answers.ubicacion, 200),
@@ -92,61 +95,27 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
     trabajadores: clip(input.answers.trabajadores, 20),
     tareasCriticas: clip(input.answers.tareasCriticas, 1000),
     comentarios: clip(input.answers.comentarios, 2000),
-    motivos: (input.answers.motivos ?? []).filter((m) => m in MOTIVOS),
   };
+  // Solo lo que el cliente eligió, sin repetir (no se arma una carpeta completa).
+  const catalog = await listGenerable();
+  const docs: ResolvedDocument[] = [];
+  for (const d of input.documents.slice(0, MAX_DOCUMENTS_PER_REQUEST + 1)) {
+    const r = resolveDocument(catalog, d.code, d.title);
+    if (!docs.some((x) => sameDocument(x, r))) docs.push(r);
+  }
+  if (!docs.length) throw new ValidationError("Busca y agrega al menos un documento.");
+  if (docs.length > MAX_DOCUMENTS_PER_REQUEST) throw new ValidationError(`Puedes pedir hasta ${MAX_DOCUMENTS_PER_REQUEST} documentos por solicitud.`);
+  const need = clip(docs.map((d) => d.title).join(" · "), 2000);
 
-  // Los datos de la empresa alimentan el motor de reglas: con ellos se sabe qué documentos le corresponden.
   await saveCompanyProfile(ctx, input.organizationId, input.profile);
-  const checklistId = await ensureCompanyBook(ctx, input.organizationId);
-  const book = await getChecklist(ctx, checklistId);
-  if (!book) throw new AccessDenied();
-
-  // Nosotros creamos todos los documentos: no se exige ni se descuenta lo que el cliente haya subido.
-  const missing = book.items.filter((i) => i.applicability !== "NO_APLICA");
-  // Lo que el equipo ya tiene en revisión o ya entregó a esta empresa no se vuelve a preparar.
-  const existing = await db.serviceDocument.findMany({ where: { organizationId: input.organizationId }, select: { code: true }, distinct: ["code"] });
-  const already = new Set(existing.map((d) => d.code));
-  const toGenerate = missing.filter((i) => GENERABLE[i.requirementVersion.requirement.code] && !already.has(i.requirementVersion.requirement.code));
-  const toConfirm = missing.filter((i) => i.applicability === "REVISION").map((i) => i.requirementVersion.requirement.code);
-
   const org = await db.organization.findUniqueOrThrow({ where: { id: input.organizationId }, include: { companyProfile: true } });
-  // Documentos de homologación según para qué los necesita. Los de cada obra o evento se preparan en cada solicitud;
-  // los de la empresa (matriz legal, programa anual…), una sola vez.
-  const personas = Number.parseInt(answers.trabajadores ?? "", 10);
-  const extra = homologacionFor({
-    motivos: answers.motivos ?? [],
-    isMandante: org.kind === "MANDANTE",
-    tareasCriticas: !!answers.tareasCriticas || org.companyProfile?.tareasConProcedimiento === true,
-    entregaEpp: org.companyProfile?.entregaEpp ?? null,
-    personas: Number.isFinite(personas) ? personas : (org.companyProfile?.dotacion ?? null),
-  }).filter((code) => HOMOLOGACION[code].porFaena || !already.has(code));
   const request = await db.serviceRequest.create({
     data: {
       organizationId: input.organizationId,
       createdById: ctx.userId,
       need,
-      answers: { ...answers, porConfirmar: toConfirm },
-      documents: {
-        create: [
-          ...toGenerate.map((i) => {
-          const content = buildDraft({ org, need, answers, item: i.requirementVersion });
-          return {
-            organizationId: input.organizationId,
-            requirementVersionId: i.requirementVersionId,
-            code: i.requirementVersion.requirement.code,
-            title: i.requirementVersion.originalText,
-            reviewerRole: GENERABLE[i.requirementVersion.requirement.code],
-            templateVersion: TEMPLATE_VERSION,
-            versions: { create: { version: 1, content, sha256: sha(content) } },
-          };
-          }),
-          ...extra.map((code) => {
-            const h = HOMOLOGACION[code];
-            const content = buildDraft({ org, need, answers, item: homologacionItem(code) });
-            return { organizationId: input.organizationId, code, title: h.title, reviewerRole: "PREVENCIONISTA" as const, templateVersion: TEMPLATE_VERSION, versions: { create: { version: 1, content, sha256: sha(content) } } };
-          }),
-        ],
-      },
+      answers,
+      documents: { create: docs.map((d) => documentData(d, input.organizationId, buildDraft({ org, need, answers, item: d.item }))) },
     },
     include: { documents: { select: { id: true } } },
   });
@@ -156,7 +125,7 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
     organizationId: input.organizationId,
     entityType: "service_request",
     entityId: request.id,
-    metadata: { documents: request.documents.length, porConfirmar: toConfirm },
+    metadata: { documents: request.documents.length },
   });
   await notifyOrganization({
     organizationId: input.organizationId,
@@ -345,82 +314,79 @@ export async function listGenerable() {
  * Otros documentos que piden las mandantes para homologar a una empresa y que valida el prevencionista,
  * fuera de la hoja «Documentos legales» del catálogo. El borrador es una guía genérica: el prevencionista lo completa.
  */
-export const HOMOLOGACION: Record<string, { title: string; objetivo: string; referencia: string; registros: string; soloMandante?: boolean; porFaena?: boolean }> = {
-  "HP-01": { title: "Análisis Seguro de Trabajo (AST) por tarea crítica", objetivo: "Identificar paso a paso los peligros de una tarea crítica y las medidas de control antes de ejecutarla.", referencia: "Ley 16.744, art. 68; DS 44 (2024), gestión preventiva de los riesgos laborales", registros: "AST firmado por el supervisor y los trabajadores que ejecutan la tarea.", porFaena: true },
-  "HP-02": { title: "Plan de Seguridad y Salud en el Trabajo de la obra o faena", objetivo: "Definir cómo se controlarán los riesgos durante el contrato: organización, responsables, actividades preventivas y seguimiento.", referencia: "Ley 16.744; Ley 20.123; DS 76 (2006); DS 44 (2024)", registros: "Plan firmado, cronograma de actividades y registros de cumplimiento.", porFaena: true },
+export const HOMOLOGACION: Record<string, { title: string; objetivo: string; referencia: string; registros: string }> = {
+  "HP-01": { title: "Análisis Seguro de Trabajo (AST) por tarea crítica", objetivo: "Identificar paso a paso los peligros de una tarea crítica y las medidas de control antes de ejecutarla.", referencia: "Ley 16.744, art. 68; DS 44 (2024), gestión preventiva de los riesgos laborales", registros: "AST firmado por el supervisor y los trabajadores que ejecutan la tarea." },
+  "HP-02": { title: "Plan de Seguridad y Salud en el Trabajo de la obra o faena", objetivo: "Definir cómo se controlarán los riesgos durante el contrato: organización, responsables, actividades preventivas y seguimiento.", referencia: "Ley 16.744; Ley 20.123; DS 76 (2006); DS 44 (2024)", registros: "Plan firmado, cronograma de actividades y registros de cumplimiento." },
   "HP-03": { title: "Matriz de requisitos legales en seguridad y salud en el trabajo", objetivo: "Listar las normas de seguridad y salud que aplican a la empresa y cómo se cumple cada una.", referencia: "Ley 16.744 y sus reglamentos; DS 594 (1999); DS 44 (2024)", registros: "Matriz revisada al menos una vez al año." },
   "HP-04": { title: "Matriz de elementos de protección personal (EPP) por cargo", objetivo: "Definir qué EPP necesita cada cargo según sus riesgos, con su certificación.", referencia: "Ley 16.744, art. 68; DS 594 (1999), art. 53; DS 18 (1982), certificación de EPP", registros: "Matriz firmada y registros de entrega de EPP." },
-  "HP-05": { title: "Programa de inspecciones y observaciones planeadas", objetivo: "Programar inspecciones de lugares, equipos y herramientas, y observaciones de conducta, con sus responsables y frecuencia.", referencia: "DS 44 (2024); DS 594 (1999)", registros: "Listas de verificación completadas y seguimiento de las medidas correctivas.", porFaena: true },
+  "HP-05": { title: "Programa de inspecciones y observaciones planeadas", objetivo: "Programar inspecciones de lugares, equipos y herramientas, y observaciones de conducta, con sus responsables y frecuencia.", referencia: "DS 44 (2024); DS 594 (1999)", registros: "Listas de verificación completadas y seguimiento de las medidas correctivas." },
   "HP-06": { title: "Programa anual de capacitación en prevención de riesgos", objetivo: "Planificar las capacitaciones del año según los riesgos de cada cargo.", referencia: "Ley 16.744; DS 44 (2024), obligación de informar y capacitar", registros: "Programa firmado y registros de asistencia a cada capacitación." },
   "HP-07": { title: "Procedimiento de investigación de accidentes e incidentes", objetivo: "Establecer cómo se reporta, investiga y corrige cada accidente o incidente.", referencia: "Ley 16.744, art. 76; DS 101 (1968); Circulares SUSESO sobre accidentes graves y fatales", registros: "Reportes de incidente, informes de investigación y seguimiento de medidas." },
-  "HP-08": { title: "Informe de investigación de accidente", objetivo: "Analizar un accidente o incidente concreto, sus causas y las medidas para que no se repita.", referencia: "Ley 16.744, art. 76; DS 101 (1968)", registros: "Informe firmado, declaraciones y plan de medidas correctivas.", porFaena: true },
-  "HP-09": { title: "Informe de estadísticas de accidentabilidad y siniestralidad", objetivo: "Presentar las tasas de accidentabilidad, siniestralidad y frecuencia del período, con su análisis.", referencia: "Ley 16.744; DS 67 (1999); datos del organismo administrador", registros: "Certificado del organismo administrador que respalda las cifras.", porFaena: true },
-  "HP-10": { title: "Registro de charlas de seguridad (charla diaria o de 5 minutos)", objetivo: "Dejar constancia de las charlas breves de seguridad antes de comenzar la jornada.", referencia: "Ley 16.744, art. 68; DS 44 (2024)", registros: "Registro con tema, fecha, relator y firma de los asistentes.", porFaena: true },
-  "HP-11": { title: "Lista de verificación de equipos y herramientas", objetivo: "Verificar el estado de equipos, herramientas y vehículos antes de usarlos.", referencia: "DS 594 (1999); DS 44 (2024)", registros: "Listas de verificación firmadas y equipos fuera de servicio identificados.", porFaena: true },
-  "HP-12": { title: "Informe de cumplimiento en seguridad y salud para homologación", objetivo: "Resumir, con firma del prevencionista, el estado de la documentación preventiva de la empresa para presentarlo a la mandante.", referencia: "Ley 16.744; Ley 20.123; DS 76 (2006)", registros: "Informe firmado con la lista de documentos vigentes.", porFaena: true },
-  "HP-13": { title: "Reglamento Especial para Empresas Contratistas y Subcontratistas", objetivo: "Fijar las reglas de seguridad y salud que deben cumplir las contratistas y subcontratistas en la obra o faena.", referencia: "Ley 16.744, art. 66 bis; DS 76 (2006)", registros: "Reglamento firmado y constancia de entrega a cada contratista.", soloMandante: true },
-  "HP-14": { title: "Sistema de Gestión de la Seguridad y Salud en el Trabajo de la faena", objetivo: "Organizar la gestión preventiva de toda la faena cuando la dotación total supera los 50 trabajadores.", referencia: "Ley 16.744, art. 66 bis; DS 76 (2006)", registros: "Documento del sistema, registro de contratistas y seguimiento.", soloMandante: true },
+  "HP-08": { title: "Informe de investigación de accidente", objetivo: "Analizar un accidente o incidente concreto, sus causas y las medidas para que no se repita.", referencia: "Ley 16.744, art. 76; DS 101 (1968)", registros: "Informe firmado, declaraciones y plan de medidas correctivas." },
+  "HP-09": { title: "Informe de estadísticas de accidentabilidad y siniestralidad", objetivo: "Presentar las tasas de accidentabilidad, siniestralidad y frecuencia del período, con su análisis.", referencia: "Ley 16.744; DS 67 (1999); datos del organismo administrador", registros: "Certificado del organismo administrador que respalda las cifras." },
+  "HP-10": { title: "Registro de charlas de seguridad (charla diaria o de 5 minutos)", objetivo: "Dejar constancia de las charlas breves de seguridad antes de comenzar la jornada.", referencia: "Ley 16.744, art. 68; DS 44 (2024)", registros: "Registro con tema, fecha, relator y firma de los asistentes." },
+  "HP-11": { title: "Lista de verificación de equipos y herramientas", objetivo: "Verificar el estado de equipos, herramientas y vehículos antes de usarlos.", referencia: "DS 594 (1999); DS 44 (2024)", registros: "Listas de verificación firmadas y equipos fuera de servicio identificados." },
+  "HP-12": { title: "Informe de cumplimiento en seguridad y salud para homologación", objetivo: "Resumir, con firma del prevencionista, el estado de la documentación preventiva de la empresa para presentarlo a la mandante.", referencia: "Ley 16.744; Ley 20.123; DS 76 (2006)", registros: "Informe firmado con la lista de documentos vigentes." },
+  "HP-13": { title: "Reglamento Especial para Empresas Contratistas y Subcontratistas", objetivo: "Fijar las reglas de seguridad y salud que deben cumplir las contratistas y subcontratistas en la obra o faena.", referencia: "Ley 16.744, art. 66 bis; DS 76 (2006)", registros: "Reglamento firmado y constancia de entrega a cada contratista." },
+  "HP-14": { title: "Sistema de Gestión de la Seguridad y Salud en el Trabajo de la faena", objetivo: "Organizar la gestión preventiva de toda la faena cuando la dotación total supera los 50 trabajadores.", referencia: "Ley 16.744, art. 66 bis; DS 76 (2006)", registros: "Documento del sistema, registro de contratistas y seguimiento." },
 };
-const homologacionItem = (code: string): DraftInput["item"] => {
-  const h = HOMOLOGACION[code];
-  return { originalText: h.title, explanatoryText: h.objetivo, expectedEvidence: h.registros, legalReference: h.referencia, requirement: { code } };
-};
-
-/** Código de los documentos a medida (el prevencionista escribe el nombre). */
-export const A_MEDIDA = "AM";
+type Catalog = Awaited<ReturnType<typeof listGenerable>>;
+type ResolvedDocument = { code: string; title: string; requirementVersionId: string | null; item: DraftInput["item"] };
 
 /**
- * El profesional agrega a una solicitud un documento que no se propuso solo: del catálogo (DL-xx), de la lista de
- * homologación (HP-xx) o a medida (con el nombre que escriba). Así el equipo puede entregar cualquier documento que valide.
+ * Un documento pedido (de la lista de búsqueda o a medida) con lo necesario para su borrador de ayuda:
+ * la plantilla del catálogo si tiene, la guía de homologación si es de esa lista, o una guía genérica.
  */
+function resolveDocument(catalog: Catalog, code: string, customTitle = ""): ResolvedDocument {
+  const generic = (title: string): DraftInput["item"] => ({ originalText: title, explanatoryText: null, expectedEvidence: null, legalReference: null, requirement: { code } });
+  if (code === A_MEDIDA) {
+    const title = clip(customTitle, 200);
+    if (title.length < 3) throw new ValidationError("Escribe el nombre del documento.");
+    return { code, title, requirementVersionId: null, item: generic(title) };
+  }
+  const d = documentoByCode.get(code);
+  if (!d) throw new ValidationError("Elige un documento de la lista.");
+  const base = d.base ?? code;
+  const v = GENERABLE[base] ? catalog.find((g) => g.code === base)?.version : undefined;
+  if (v) return { code, title: d.title, requirementVersionId: base === code ? v.id : null, item: { ...v, originalText: d.title, requirement: { code: base } } };
+  const h = HOMOLOGACION[code];
+  if (h) return { code, title: d.title, requirementVersionId: null, item: { originalText: d.title, explanatoryText: h.objetivo, expectedEvidence: h.registros, legalReference: h.referencia, requirement: { code } } };
+  return { code, title: d.title, requirementVersionId: null, item: generic(d.title) };
+}
+
+const sameDocument = (a: { code: string; title: string }, b: { code: string; title: string }) =>
+  a.code === b.code && (a.code !== A_MEDIDA || a.title.trim().toLowerCase() === b.title.trim().toLowerCase());
+
+const documentData = (d: ResolvedDocument, organizationId: string, content: string, createdById?: string) => ({
+  organizationId,
+  requirementVersionId: d.requirementVersionId,
+  code: d.code,
+  title: d.title,
+  reviewerRole: "PREVENCIONISTA" as const,
+  templateVersion: TEMPLATE_VERSION,
+  versions: { create: { version: 1, content, sha256: sha(content), createdById } },
+});
+
+/** El profesional agrega a una solicitud cualquier documento de la lista o uno a medida (con el nombre que escriba). */
 export async function addDocument(ctx: AccessContext, requestId: string, code: string, customTitle = "") {
   await requireTeam(ctx);
   const r = isUuid(requestId)
     ? await db.serviceRequest.findUnique({ where: { id: requestId }, include: { organization: { include: { companyProfile: true } }, documents: { select: { code: true, title: true } } } })
     : null;
   if (!r) throw new AccessDenied();
-
-  let item: DraftInput["item"];
-  let requirementVersionId: string | null = null;
-  if (GENERABLE[code]) {
-    const v = (await listGenerable()).find((g) => g.code === code)?.version;
-    if (!v) throw new ValidationError("Ese documento no está en el catálogo vigente.");
-    item = { ...v, requirement: { code } };
-    requirementVersionId = v.id;
-  } else if (HOMOLOGACION[code]) {
-    item = homologacionItem(code);
-  } else if (code === A_MEDIDA) {
-    const title = clip(customTitle, 200);
-    if (title.length < 5) throw new ValidationError("Escribe el nombre del documento a medida.");
-    item = { originalText: title, explanatoryText: null, expectedEvidence: null, legalReference: null, requirement: { code } };
-  } else {
-    throw new ValidationError("Elige un documento de la lista.");
-  }
-  const same = (t: string) => t.trim().toLowerCase() === item.originalText.trim().toLowerCase();
-  if (r.documents.some((d) => (code === A_MEDIDA ? same(d.title) : d.code === code))) throw new ValidationError("Ese documento ya está en esta solicitud.");
-
-  const content = buildDraft({ org: r.organization, need: r.need, answers: r.answers as RequestAnswers, item });
-  const doc = await db.serviceDocument.create({
-    data: {
-      requestId,
-      organizationId: r.organizationId,
-      requirementVersionId,
-      code,
-      title: item.originalText,
-      reviewerRole: "PREVENCIONISTA",
-      templateVersion: TEMPLATE_VERSION,
-      versions: { create: { version: 1, content, sha256: sha(content), createdById: ctx.userId } },
-    },
-  });
+  const d = resolveDocument(await listGenerable(), code, customTitle);
+  if (r.documents.some((x) => sameDocument(x, d))) throw new ValidationError("Ese documento ya está en esta solicitud.");
+  const content = buildDraft({ org: r.organization, need: r.need, answers: r.answers as RequestAnswers, item: d.item });
+  const doc = await db.serviceDocument.create({ data: { requestId, ...documentData(d, r.organizationId, content, ctx.userId) } });
   // Una solicitud ya entregada vuelve a estar en curso: hay un documento nuevo por preparar.
   if (r.status === "ENTREGADA") await db.serviceRequest.update({ where: { id: requestId }, data: { status: "EN_ELABORACION" } });
-  await audit({ action: "SERVICE_DOCUMENT_ADDED", actorUserId: ctx.userId, organizationId: r.organizationId, entityType: "service_document", entityId: doc.id, metadata: { code, title: item.originalText } });
+  await audit({ action: "SERVICE_DOCUMENT_ADDED", actorUserId: ctx.userId, organizationId: r.organizationId, entityType: "service_document", entityId: doc.id, metadata: { code, title: d.title } });
   // El cliente sabe que hay un documento más en camino.
   await notifyOrganization({
     organizationId: r.organizationId,
     roles: ["ORG_ADMIN"],
     kind: "SOLICITUD",
-    title: `Estamos preparando: ${item.originalText}`,
+    title: `Estamos preparando: ${d.title}`,
     href: `/solicitudes/${requestId}`,
   });
   return doc.id;
@@ -646,8 +612,7 @@ const fill = (v: string | number | null | undefined, what: string) => (v === nul
 const antecedentes = (need: string, answers: RequestAnswers) => [
   "",
   "ANTECEDENTES ENTREGADOS POR EL CLIENTE",
-  `Necesidad: ${need}`,
-  ...(answers.motivos?.length ? [`Para qué lo necesita: ${answers.motivos.map((m) => MOTIVOS[m]).join("; ")}`] : []),
+  `Documentos pedidos: ${need}`,
   ...(answers.inicio ? [`Inicio estimado: ${answers.inicio}`] : []),
   ...(answers.trabajadores ? [`Trabajadores en la faena: ${answers.trabajadores}`] : []),
   ...(answers.tareasCriticas ? [`Tareas críticas declaradas: ${answers.tareasCriticas}`] : []),

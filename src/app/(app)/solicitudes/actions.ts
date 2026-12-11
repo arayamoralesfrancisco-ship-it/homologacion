@@ -6,9 +6,8 @@ import { requireAccess } from "@/server/auth/current";
 import { AccessDenied } from "@/server/access";
 import { ValidationError } from "@/server/company";
 import { clientReply, submitRequest } from "@/server/service";
-import { parseTri } from "@/components/fields";
 import { parseMutual } from "@/lib/mutual";
-import { parseMotivos } from "@/lib/motivos";
+import { A_MEDIDA } from "@/lib/documentos";
 import type { FormState } from "@/components/action-form";
 
 const text = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -23,16 +22,15 @@ export async function submitRequestAction(_: FormState, fd: FormData): Promise<F
   try {
     id = await submitRequest(ctx, {
       organizationId: text(fd, "organizationId"),
-      need: text(fd, "need"),
+      // Cada documento elegido llega como su código, o «AM:nombre» si lo escribió el cliente.
+      documents: fd.getAll("doc").map((v) => {
+        const s = String(v);
+        return s.startsWith(`${A_MEDIDA}:`) ? { code: A_MEDIDA, title: s.slice(A_MEDIDA.length + 1) } : { code: s };
+      }),
       answers: {
         faena: text(fd, "faena"),
-        ubicacion: text(fd, "ubicacion"),
         contratante: text(fd, "contratante"),
-        inicio: text(fd, "inicio"),
-        trabajadores: text(fd, "trabajadores"),
-        tareasCriticas: text(fd, "tareasCriticas"),
         comentarios: text(fd, "comentarios"),
-        motivos: parseMotivos(fd.getAll("motivos")),
       },
       // Solo los datos que se preguntan aquí; el resto del perfil de la empresa no se toca.
       profile: {
@@ -40,12 +38,6 @@ export async function submitRequestAction(_: FormState, fd: FormData): Promise<F
         dotacion,
         mutual: parseMutual(fd.get("mutual")),
         tieneTrabajadores: dotacion === null ? null : dotacion > 0,
-        tieneTrabajadoresDependientes: parseTri(fd.get("dependientes")),
-        entregaEpp: parseTri(fd.get("epp")),
-        usaSustanciasQuimicas: parseTri(fd.get("quimicos")),
-        tieneExposiciones: parseTri(fd.get("exposiciones")),
-        cargosRequierenLicencias: parseTri(fd.get("licencias")),
-        tareasConProcedimiento: parseTri(fd.get("procedimientos")),
       },
     });
   } catch (e) {

@@ -18,7 +18,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Reglas del producto (decididas por el dueño)
 
-- **El cliente solo responde preguntas y descarga.** Nunca puede subir ni entregarnos documentos (ni de la empresa, ni de trabajadores, ni para revisión del mandante). Al entrar sin solicitudes va directo a las preguntas. Esto vale para contratista, subcontratista y mandante.
-- **Nosotros creamos todos los documentos.** Nunca exigir al cliente una «carpeta de arranque» ni documentos propios: cada solicitud genera todos los documentos que le corresponden, aunque el cliente haya subido alguno. No usar la expresión «carpeta de arranque» ni «lo que te falta».
+- **El cliente solo busca, elige y descarga.** Nunca puede subir ni entregarnos documentos (ni de la empresa, ni de trabajadores, ni para revisión del mandante). Pide con una sola barra de búsqueda (`src/lib/documentos.ts`): agrega a su lista solo los documentos que necesita, puede quitar cualquiera y envía; si no encuentra uno, lo pide con su nombre. Al entrar sin solicitudes va directo a esa pantalla. Esto vale para contratista, subcontratista y mandante.
+- **Nosotros creamos los documentos que el cliente pide, y solo esos.** Nunca exigir al cliente una «carpeta de arranque», una carpeta completa ni documentos propios. No usar la expresión «carpeta de arranque» ni «lo que te falta». El prevencionista puede agregar a una solicitud cualquier documento de la lista o uno a medida.
 - El borrador es solo una **ayuda opcional** para el prevencionista («Borrador de ayuda»); el cliente nunca lo ve. El prevencionista adjunta su documento final en el formato que use (PDF, Word, Excel, PowerPoint, OpenDocument o imagen) y lo entrega.
 - Todo ocurre dentro de la aplicación (avisos en la app, sin correos).
