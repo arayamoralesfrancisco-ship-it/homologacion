@@ -105,7 +105,8 @@ export async function submitRequest(ctx: AccessContext, input: SubmitInput) {
   }
   if (!docs.length) throw new ValidationError("Busca y agrega al menos un documento.");
   if (docs.length > MAX_DOCUMENTS_PER_REQUEST) throw new ValidationError(`Puedes pedir hasta ${MAX_DOCUMENTS_PER_REQUEST} documentos por solicitud.`);
-  const need = clip(docs.map((d) => d.title).join(" · "), 2000);
+  // Título corto de la solicitud; cada documento se ve en su propia lista.
+  const need = `Solicitud de ${docs.length} ${docs.length === 1 ? "documento" : "documentos"}`;
 
   await saveCompanyProfile(ctx, input.organizationId, input.profile);
   const org = await db.organization.findUniqueOrThrow({ where: { id: input.organizationId }, include: { companyProfile: true } });
@@ -612,7 +613,7 @@ const fill = (v: string | number | null | undefined, what: string) => (v === nul
 const antecedentes = (need: string, answers: RequestAnswers) => [
   "",
   "ANTECEDENTES ENTREGADOS POR EL CLIENTE",
-  `Documentos pedidos: ${need}`,
+  `Solicitud: ${need}`,
   ...(answers.inicio ? [`Inicio estimado: ${answers.inicio}`] : []),
   ...(answers.trabajadores ? [`Trabajadores en la faena: ${answers.trabajadores}`] : []),
   ...(answers.tareasCriticas ? [`Tareas críticas declaradas: ${answers.tareasCriticas}`] : []),

@@ -103,6 +103,7 @@ describe("Solicitud, propuesta de documentos y aprobación", () => {
       ["PTS-02", "Procedimiento de trabajo en altura"],
     ]);
     expect(docs.every((d) => d.reviewerRole === "PREVENCIONISTA")).toBe(true);
+    expect((await db.serviceRequest.findUniqueOrThrow({ where: { id } })).need).toBe("Solicitud de 3 documentos");
     expect(docs.find((d) => d.code === "DL-05")!.requirementVersionId).not.toBeNull(); // del catálogo
     const altura = docs.find((d) => d.code === "PTS-02")!.versions[0].content;
     expect(altura).toContain("PROCEDIMIENTO DE TRABAJO EN ALTURA");
